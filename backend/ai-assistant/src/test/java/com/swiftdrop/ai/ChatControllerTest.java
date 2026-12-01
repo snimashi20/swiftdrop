@@ -36,7 +36,7 @@ class ChatControllerTest {
 
     @Test
     void testChatWithMessagesList() {
-        when(aiService.chat("Hello world ")).thenReturn("Mocked list reply");
+        when(aiService.chat("Hello world")).thenReturn("Mocked list reply");
         
         Map<String, Object> body = Map.of("messages", List.of(
                 Map.of("role", "user", "content", "Hello"),
