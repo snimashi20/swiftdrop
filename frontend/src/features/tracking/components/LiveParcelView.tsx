@@ -53,9 +53,9 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
         <div className="space-y-3">
           <ShipmentInfoBar data={data} />
 
-          {/* Left: estimate + progress at full size. Right: the map, which stays in view while the
-              page scrolls. The page may be taller than one screen, which is fine. */}
-          <div className="grid gap-4 lg:grid-cols-[minmax(19rem,25rem)_minmax(0,1fr)] lg:items-start">
+          {/* Left: estimate + progress at full size. Right: the map card, stretched to the same height
+              as the left side so both columns end together. */}
+          <div className="grid gap-4 lg:grid-cols-[minmax(19rem,25rem)_minmax(0,1fr)] lg:items-stretch">
             <div className="flex flex-col gap-4">
               {eta && <DeliveryEstimate eta={eta} compact />}
               <section aria-label="Shipment progress" className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-6">
@@ -69,7 +69,7 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
               className={
                 expanded
                   ? 'fixed inset-0 z-[2000] flex flex-col bg-white'
-                  : 'flex h-[26rem] flex-col overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm lg:sticky lg:top-4 lg:h-[36rem]'
+                  : 'flex min-h-[26rem] flex-col overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm'
               }
             >
               <div className="flex items-center justify-between gap-3 border-b border-ink/10 px-5 py-3">
@@ -88,7 +88,7 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
                   {expanded ? 'Close full map' : 'View full map'}
                 </button>
               </div>
-              <div className="relative min-h-0 flex-1">
+              <div className="relative min-h-[20rem] flex-1">
                 <div className="absolute inset-0">
                   <TrackingMap
                     pickupCity={data.pickupCity}
