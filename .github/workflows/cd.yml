@@ -1,0 +1,185 @@
+name: CD
+
+# Push to main: run CI, build arm64 images into ECR, deploy them to the EC2 instance.
+# Manual run (Actions → CD → Run workflow, branch main): rebuild and deploy main, or set
+# image_tag to roll back to images that are already in ECR (ECR keeps the last 5 per service).
+#
+# One-time setup: deploy/aws/setup-github-deploy.sh, then set the repository variable
+# AWS_DEPLOY_ROLE_ARN to the role it prints. See deploy/aws/README.md → "CI/CD".
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Roll back: existing image tag (7-char commit SHA) to redeploy without building. Leave empty to build and deploy main."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Never run two deploys at once, and never cancel one halfway through.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_NAMESPACE: swiftdrop
+  INSTANCE_NAME: swiftdrop
+  ENV_PARAM: /swiftdrop/prod/env
+
+jobs:
+  ci:
+    name: CI
+    if: github.ref == 'refs/heads/main' && inputs.image_tag == ''
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build ${{ matrix.service }}
+    needs: ci
+    if: github.ref == 'refs/heads/main' && inputs.image_tag == ''
+    # Native arm64 runner (free for public repos): the t4g instance is Graviton, and
+    # building the Maven images under QEMU emulation would be many times slower.
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: true
+      matrix:
+        service: [core-api, notification-service, ai-assistant, mock-merchant-store, frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check AWS role is configured
+        run: |
+          if [ -z "${{ vars.AWS_DEPLOY_ROLE_ARN }}" ]; then
+            echo "::error::Repository variable AWS_DEPLOY_ROLE_ARN is not set. Run deploy/aws/setup-github-deploy.sh and add the role ARN it prints."
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v3
+
+      - id: meta
+        run: |
+          if [ "${{ matrix.service }}" = frontend ]; then ctx=frontend; else ctx="backend/${{ matrix.service }}"; fi
+          echo "context=$ctx" >> "$GITHUB_OUTPUT"
+          echo "image=${{ steps.ecr.outputs.registry }}/$ECR_NAMESPACE/${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+          echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ steps.meta.outputs.context }}
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy:
+    name: Deploy to EC2
+    needs: build
+    # Runs after a successful build, or straight away for a rollback (build is skipped then).
+    if: >-
+      always() && github.ref == 'refs/heads/main' &&
+      (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.image_tag != ''))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: production
+      url: https://swiftdropto.homes
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check AWS role is configured
+        run: |
+          if [ -z "${{ vars.AWS_DEPLOY_ROLE_ARN }}" ]; then
+            echo "::error::Repository variable AWS_DEPLOY_ROLE_ARN is not set. Run deploy/aws/setup-github-deploy.sh and add the role ARN it prints."
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Resolve image tag and instance
+        id: target
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          tag="${INPUT_TAG:-${GITHUB_SHA::7}}"
+          if ! [[ "$tag" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error::image_tag must be a commit SHA, got '$tag'"; exit 1
+          fi
+          for s in core-api notification-service ai-assistant frontend; do
+            aws ecr describe-images --repository-name "$ECR_NAMESPACE/$s" --image-ids imageTag="$tag" >/dev/null \
+              || { echo "::error::$ECR_NAMESPACE/$s:$tag is not in ECR"; exit 1; }
+          done
+
+          account=$(aws sts get-caller-identity --query Account --output text)
+          instance=$(aws ec2 describe-instances \
+            --filters Name=tag:Name,Values="$INSTANCE_NAME" Name=instance-state-name,Values=running \
+            --query 'Reservations[0].Instances[0].InstanceId' --output text)
+          if [ "$instance" = None ]; then
+            echo "::error::No running EC2 instance tagged Name=$INSTANCE_NAME (stopped? run deploy/aws/provision.sh)"; exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "registry=$account.dkr.ecr.$AWS_REGION.amazonaws.com" >> "$GITHUB_OUTPUT"
+          echo "instance=$instance" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy over SSM
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+          REGISTRY: ${{ steps.target.outputs.registry }}
+          INSTANCE: ${{ steps.target.outputs.instance }}
+        run: |
+          # The script runs on the instance as root; the variables below are prepended to it.
+          script=$(
+            printf 'export DEPLOY_REPO=%q DEPLOY_SHA=%q DEPLOY_TAG=%q REGISTRY=%q AWS_REGION=%q ENV_PARAM=%q\n' \
+              "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$TAG" "$REGISTRY" "$AWS_REGION" "$ENV_PARAM"
+            cat deploy/aws/remote-deploy.sh
+          )
+          params=$(jq -n --arg s "$script" '{commands: [$s], executionTimeout: ["1200"]}')
+
+          cmd=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name AWS-RunShellScript \
+            --comment "deploy $TAG" --timeout-seconds 600 --parameters "$params" \
+            --query Command.CommandId --output text)
+          echo "SSM command $cmd on $INSTANCE"
+
+          # Poll for up to 25 minutes; `aws ssm wait` gives up after ~100 s.
+          status=Pending
+          for _ in $(seq 1 300); do
+            sleep 5
+            status=$(aws ssm get-command-invocation --command-id "$cmd" --instance-id "$INSTANCE" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) continue ;; *) break ;; esac
+          done
+
+          aws ssm get-command-invocation --command-id "$cmd" --instance-id "$INSTANCE" \
+            --query StandardOutputContent --output text || true
+          err=$(aws ssm get-command-invocation --command-id "$cmd" --instance-id "$INSTANCE" \
+            --query StandardErrorContent --output text || true)
+          [ -n "$err" ] && [ "$err" != None ] && { echo "--- stderr ---"; echo "$err"; }
+
+          if [ "$status" != Success ]; then
+            echo "::error::Deploy finished with status $status"; exit 1
+          fi
+          echo "### Deployed \`$TAG\` to $INSTANCE" >> "$GITHUB_STEP_SUMMARY"
