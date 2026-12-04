@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Check, MapPin, Pencil, Power, RefreshCw, Truck, User, UserCheck, UserX, Users } from "lucide-react";
 import { getApiErrorMessage } from "../../../lib/api";
 import { dispatchApi } from "../api";
+import { CourierDeliveriesDialog } from "../components/CourierDeliveriesDialog";
 import { EditCourierDialog } from "../components/EditCourierDialog";
 import { PageHeader } from "../components/PageHeader";
 import { Field, SectionCard, fieldClass, ghostButtonClass, primaryButtonClass } from "../components/Section";
@@ -27,6 +28,7 @@ export function CouriersPage() {
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [editing, setEditing] = useState<CourierWorkload | null>(null);
+  const [tracking, setTracking] = useState<CourierWorkload | null>(null);
 
   const [userId, setUserId] = useState("");
   const [zoneId, setZoneId] = useState("");
@@ -243,6 +245,15 @@ export function CouriersPage() {
                     <td className="px-4 py-4 text-right">
                       <div className="flex justify-end gap-2">
                         <button
+                          onClick={() => setTracking(courier)}
+                          disabled={courier.activeDeliveries === 0}
+                          title={courier.activeDeliveries === 0 ? "No deliveries in progress to track" : "Track this courier's deliveries"}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-ink/15 px-3 py-2 text-xs font-semibold transition hover:bg-ink hover:text-white disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink"
+                        >
+                          <MapPin size={13} />
+                          Track
+                        </button>
+                        <button
                           onClick={() => setEditing(courier)}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-ink/15 px-3 py-2 text-xs font-semibold transition hover:bg-ink hover:text-white"
                         >
@@ -329,6 +340,8 @@ export function CouriersPage() {
           </div>
         </form>
       </SectionCard>
+
+      {tracking && <CourierDeliveriesDialog courier={tracking} onClose={() => setTracking(null)} />}
 
       {editing && (
         <EditCourierDialog

@@ -46,6 +46,8 @@ import { RoleSelectionPage } from "./features/auth/RoleSelectionPage";
 import { WaitingApprovalPage } from "./features/auth/WaitingApprovalPage";
 import { MyNotificationsPage } from "./features/notifications/MyNotificationsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { ShopHomePage } from "./features/shop/ShopHomePage";
+import { NotFoundPage } from "./components/NotFoundPage";
 
 function PublicRedirect() {
   const { user } = useAuth();
@@ -61,9 +63,9 @@ export function App() {
   return (
     <AuthProvider>
       <Routes>
+        <Route path="/" element={<ShopHomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
-        <Route path="/merchant/register" element={<MerchantRegisterPage />} />
         <Route path="/merchant/register" element={<MerchantRegisterPage />} />
         <Route path="/courier/register" element={<CourierRegisterPage />} />
         <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
@@ -87,9 +89,6 @@ export function App() {
             <Route path="/customer/profile" element={<ProtectedRoute allowedRoles={["CUSTOMER"]} />}>
               <Route index element={<CustomerProfilePage />} />
             </Route>
-            <Route path="/admin/profile" element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-              <Route index element={<AdminProfilePage />} />
-            </Route>
             <Route path="/webhooks" element={<ProtectedRoute allowedRoles={["MERCHANT"]} />}>
               <Route index element={<WebhookSettingsPage />} />
             </Route>
@@ -97,6 +96,7 @@ export function App() {
               <Route index element={<TodayDeliveriesPage />} />
             </Route>
             <Route path="/notifications" element={<MyNotificationsPage />} />
+            <Route path="/shipments/:trackingNumber" element={<ParcelDetailPage />} />
              <Route path="/parcels" element={<ProtectedRoute allowedRoles={["CUSTOMER"]} />}>
               <Route index element={<ParcelHistoryPage />} />
             </Route>
@@ -123,12 +123,6 @@ export function App() {
                 <Route index element={<NotificationLogPage />} />
               </Route>
             </Route>
-            <Route path="/admin/merchants" element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-              <Route index element={<MerchantApprovalsPage />} />
-            </Route>
-            <Route path="/admin/couriers" element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-              <Route index element={<CourierApprovalsPage />} />
-            </Route>
             <Route path="/merchant/api-keys" element={<ProtectedRoute allowedRoles={["MERCHANT"]} />}>
               <Route index element={<MerchantApiKeysPage />} />
             </Route>
@@ -138,26 +132,23 @@ export function App() {
             <Route path="/merchant/profile" element={<ProtectedRoute allowedRoles={["MERCHANT"]} />}>
               <Route index element={<MerchantProfilePage />} />
             </Route>
-            <Route path="/admin/overview" element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-              <Route index element={<AdminOverviewPage />} />
+            <Route path="/admin" element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+              <Route index element={<Navigate to="overview" replace />} />
+              <Route path="overview" element={<AdminOverviewPage />} />
+              <Route path="users" element={<AdminUsersPage />} />
+              <Route path="users/new" element={<CreateStaffPage />} />
+              <Route path="users/:id/review" element={<ApprovalReviewPage />} />
+              <Route path="merchants" element={<MerchantApprovalsPage />} />
+              <Route path="couriers" element={<CourierApprovalsPage />} />
+              <Route path="pricing" element={<AdminPricingPage />} />
+              <Route path="profile" element={<AdminProfilePage />} />
             </Route>
             <Route path="/people" element={<Navigate to="/admin/users" replace />} />
-            <Route path="/admin/users" element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-              <Route index element={<AdminUsersPage />} />
-            </Route>
-            <Route path="/admin/users/new" element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-              <Route index element={<CreateStaffPage />} />
-            </Route>
-            <Route path="/admin/users/:id/review" element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-              <Route index element={<ApprovalReviewPage />} />
-            </Route>
-            <Route path="/admin/pricing" element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-              <Route index element={<AdminPricingPage />} />
-            </Route>
           </Route>
         </Route>
 
-        <Route path="*" element={<PublicRedirect />} />
+        <Route path="/app" element={<PublicRedirect />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       <ChatWidget />
     </AuthProvider>

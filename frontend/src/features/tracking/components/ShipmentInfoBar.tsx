@@ -22,7 +22,7 @@ export default function ShipmentInfoBar({ data }: { data: TrackingResult }) {
   return (
     <section
       aria-label="Shipment details"
-      className="flex flex-col gap-4 rounded-2xl border border-ink/10 bg-white p-5 md:flex-row md:items-center"
+      className="flex flex-col gap-4 rounded-2xl border border-ink/10 bg-white p-4 md:flex-row md:items-center"
     >
       <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-mint text-ink">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

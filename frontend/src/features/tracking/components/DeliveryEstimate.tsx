@@ -10,7 +10,7 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 /** Arrival window, "how long from now", the latest-by promise and a late banner. */
-export default function DeliveryEstimate({ eta }: { eta: EtaResult }) {
+export default function DeliveryEstimate({ eta, compact = false }: { eta: EtaResult; compact?: boolean }) {
   const delivered = eta.status === 'DELIVERED';
   const deliveredAt = eta.steps.find((s) => s.status === 'DELIVERED')?.actualAt;
 
@@ -58,14 +58,14 @@ export default function DeliveryEstimate({ eta }: { eta: EtaResult }) {
         </div>
       )}
 
-      <div className="flex flex-col gap-5 p-5 md:flex-row md:items-center md:justify-between">
+      <div className={`flex flex-col gap-4 p-5 ${compact ? '' : 'md:flex-row md:items-center md:justify-between'}`}>
         <div className="flex items-center gap-4">
           <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-coral/10 text-coral">
             <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-ink/50">Estimated arrival</p>
-            <p className="mt-0.5 text-2xl font-semibold text-ink">{headline}</p>
+            <p className={`mt-0.5 font-semibold text-ink ${compact ? 'text-xl' : 'text-2xl'}`}>{headline}</p>
             <p className="text-sm text-ink/60">{countdown}</p>
           </div>
         </div>

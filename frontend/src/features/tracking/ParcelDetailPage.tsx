@@ -1,9 +1,19 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
 import LiveParcelView from './components/LiveParcelView';
 import PageHeader from './components/PageHeader';
 
+const FALLBACK_BACK: Record<string, { to: string; label: string }> = {
+  CUSTOMER: { to: '/parcels', label: 'Back to my parcels' },
+  MERCHANT: { to: '/merchant/orders', label: 'Back to orders' },
+  ADMIN: { to: '/fleet/unassigned', label: 'Back to fleet & dispatch' },
+  DISPATCHER: { to: '/fleet/unassigned', label: 'Back to fleet & dispatch' },
+  COURIER: { to: '/courier/today', label: 'Back to today’s deliveries' },
+};
+
 /**
+ * Logged-in parcel page (/parcels/:trackingNumber for customers, /shipments/:trackingNumber for everyone).
  * Logged-in parcel detail page /parcels/:trackingNumber with live status.
  * It reuses the same live view as the public page. When M3's owner-only parcel
  * API exists, show the extra details (addresses, fee) above the live view.
@@ -11,6 +21,13 @@ import PageHeader from './components/PageHeader';
 export default function ParcelDetailPage() {
   const { trackingNumber = '' } = useParams<{ trackingNumber: string }>();
   const normalized = trackingNumber.toUpperCase();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isCustomer = user?.role === 'CUSTOMER';
+  const fallback = FALLBACK_BACK[user?.role ?? ''] ?? { to: '/dashboard', label: 'Back to dashboard' };
+  // Staff and merchants arrive from a list: go back to exactly where they were.
+  const canGoBack = !isCustomer && location.key !== 'default';
   const [copied, setCopied] = useState(false);
 
   const [shareError, setShareError] = useState<string | null>(null);
@@ -51,9 +68,9 @@ export default function ParcelDetailPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title={`Parcel ${normalized}`} subtitle="Live status of your delivery" />
+        <PageHeader title={`Parcel ${normalized}`} subtitle={isCustomer ? 'Live status of your delivery' : 'Live status of this delivery'} />
         <div className="flex gap-2">
           <button
             type="button"
@@ -75,9 +92,19 @@ export default function ParcelDetailPage() {
           {shareError}
         </p>
       )}
-      <Link to="/parcels" className="inline-block text-sm font-medium text-ink/70 hover:text-ink hover:underline">
-        ← Back to my parcels
-      </Link>
+      {canGoBack ? (
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="inline-block text-sm font-medium text-ink/70 hover:text-ink hover:underline"
+        >
+          ← Back
+        </button>
+      ) : (
+        <Link to={fallback.to} className="inline-block text-sm font-medium text-ink/70 hover:text-ink hover:underline">
+          ← {fallback.label}
+        </Link>
+      )}
       <LiveParcelView trackingNumber={normalized} />
     </div>
   );

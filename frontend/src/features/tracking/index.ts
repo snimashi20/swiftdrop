@@ -10,3 +10,4 @@ export { default as DeliveryEstimate } from './components/DeliveryEstimate';
 export { useLiveTracking } from './useLiveTracking';
 export { useEta } from './useEta';
 export * from './types';
+export { shipmentPath } from './paths';

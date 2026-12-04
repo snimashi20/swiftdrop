@@ -8,7 +8,8 @@ import { useEta } from '../useEta';
 import { useLiveTracking } from '../useLiveTracking';
 
 /**
- * Everything below the page title for one parcel: details bar, live map and progress.
+ * Everything below the page title for one parcel: details bar, then estimate and progress on the
+ * left with the live map beside them.
  * Shared by the public tracking page and the customer parcel detail page.
  */
 export default function LiveParcelView({ trackingNumber }: { trackingNumber: string }) {
@@ -49,54 +50,61 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
       )}
 
       {data && (
-        <div className="space-y-5">
+        <div className="space-y-3">
           <ShipmentInfoBar data={data} />
 
-          {eta && <DeliveryEstimate eta={eta} />}
+          {/* Left: estimate + progress. Right: the map. Fits one screen on a laptop; the left side
+              scrolls inside itself only if the screen is very short. */}
+          <div className="grid gap-4 lg:h-[calc(100vh-27rem)] lg:min-h-[26rem] lg:grid-cols-[minmax(19rem,25rem)_minmax(0,1fr)]">
+            <div className="flex min-h-0 flex-col gap-4 lg:overflow-y-auto lg:pr-1">
+              {eta && <DeliveryEstimate eta={eta} compact />}
+              <section aria-label="Shipment progress" className="rounded-2xl border border-ink/10 bg-white p-5">
+                <h2 className="mb-4 text-lg font-semibold text-ink">Shipment progress</h2>
+                <StatusTimeline status={data.status} timeline={data.timeline} eta={eta} orientation="vertical" />
+              </section>
+            </div>
 
-          <section
-            aria-label="Live tracking"
-            className={
-              expanded
-                ? 'fixed inset-0 z-[2000] flex flex-col bg-white'
-                : 'overflow-hidden rounded-2xl border border-ink/10 bg-white'
-            }
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-ink/10 px-5 py-3">
-              <div className="flex items-center gap-3">
-                <h2 className="text-lg font-semibold text-ink">Live tracking</h2>
-                <span className="flex items-center gap-1.5 text-xs text-ink/60" aria-live="polite">
-                  <span className={`h-2 w-2 rounded-full ${live ? 'bg-green-500' : 'bg-ink/20'}`} />
-                  {live ? 'Live' : 'Connecting…'}
-                </span>
+            <section
+              aria-label="Live tracking"
+              className={
+                expanded
+                  ? 'fixed inset-0 z-[2000] flex flex-col bg-white'
+                  : 'flex min-h-[22rem] flex-col overflow-hidden rounded-2xl border border-ink/10 bg-white'
+              }
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-ink/10 px-5 py-3">
+                <div className="flex items-center gap-3">
+                  <h2 className="text-lg font-semibold text-ink">Live tracking</h2>
+                  <span className="flex items-center gap-1.5 text-xs text-ink/60" aria-live="polite">
+                    <span className={`h-2 w-2 rounded-full ${live ? 'bg-green-500' : 'bg-ink/20'}`} />
+                    {live ? 'Live' : 'Connecting…'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExpanded((v) => !v)}
+                  className="rounded-xl border border-ink/15 bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-ink/5"
+                >
+                  {expanded ? 'Close full map' : 'View full map'}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setExpanded((v) => !v)}
-                className="rounded-xl border border-ink/15 bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-ink/5"
-              >
-                {expanded ? 'Close full map' : 'View full map'}
-              </button>
-            </div>
-            <div className={expanded ? 'min-h-0 flex-1' : 'h-[380px] md:h-[520px]'}>
-              <TrackingMap
-                pickupCity={data.pickupCity}
-                dropoffCity={data.dropoffCity}
-                status={data.status}
-                timeline={data.timeline}
-                live={live}
-                expanded={expanded}
-              />
-            </div>
-            <p className="border-t border-ink/10 px-5 py-2 text-xs text-ink/50">
-              The truck position is estimated from the parcel status.
-            </p>
-          </section>
-
-          <section className="rounded-2xl border border-ink/10 bg-white p-5">
-            <h2 className="mb-4 text-lg font-semibold text-ink">Shipment progress</h2>
-            <StatusTimeline status={data.status} timeline={data.timeline} eta={eta} />
-          </section>
+              <div className="relative min-h-[18rem] flex-1">
+                <div className="absolute inset-0">
+                  <TrackingMap
+                    pickupCity={data.pickupCity}
+                    dropoffCity={data.dropoffCity}
+                    status={data.status}
+                    timeline={data.timeline}
+                    live={live}
+                    expanded={expanded}
+                  />
+                </div>
+              </div>
+              <p className="border-t border-ink/10 px-5 py-2 text-xs text-ink/50">
+                The truck position is estimated from the parcel status.
+              </p>
+            </section>
+          </div>
         </div>
       )}
     </>
