@@ -12,7 +12,7 @@ import { ConfirmAddressPage } from "./features/parcels/booking/ConfirmAddressPag
 import { LocationPage } from "./features/parcels/booking/LocationPage";
 import { SavedAddressesPage } from "./features/parcels/booking/SavedAddressesPage";
 import { ParcelHistoryPage } from "./features/parcels/ParcelHistoryPage";
-import { ParcelDetailPage, PublicTrackingLayout, TrackLookupPage, TrackingPage } from "./features/tracking";
+import { ParcelDetailPage, PublicTrackingLayout, ShipmentLookupPage, TrackLookupPage, TrackingPage } from "./features/tracking";
 import { OAuthCallbackPage } from "./features/auth/OAuthCallbackPage";
 import { WebhookSettingsPage } from "./features/webhook/pages/WebhookSettingsPage";
 import { UserProfilePage } from "./features/profile/UserProfilePage";
@@ -96,6 +96,7 @@ export function App() {
               <Route index element={<TodayDeliveriesPage />} />
             </Route>
             <Route path="/notifications" element={<MyNotificationsPage />} />
+            <Route path="/shipments" element={<ShipmentLookupPage />} />
             <Route path="/shipments/:trackingNumber" element={<ParcelDetailPage />} />
              <Route path="/parcels" element={<ProtectedRoute allowedRoles={["CUSTOMER"]} />}>
               <Route index element={<ParcelHistoryPage />} />

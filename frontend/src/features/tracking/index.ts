@@ -1,4 +1,5 @@
 export { default as TrackLookupPage } from './TrackLookupPage';
+export { default as ShipmentLookupPage } from './ShipmentLookupPage';
 export { default as TrackingPage } from './TrackingPage';
 export { default as ParcelDetailPage } from './ParcelDetailPage';
 export { default as PublicTrackingLayout } from './components/PublicTrackingLayout';
