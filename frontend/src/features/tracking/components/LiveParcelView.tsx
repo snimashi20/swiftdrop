@@ -53,10 +53,10 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
         <div className="space-y-3">
           <ShipmentInfoBar data={data} />
 
-          {/* Left: estimate + progress. Right: the map. Fits one screen on a laptop; the left side
-              scrolls inside itself only if the screen is very short. */}
-          <div className="grid gap-4 lg:h-[calc(100vh-27rem)] lg:min-h-[26rem] lg:grid-cols-[minmax(19rem,25rem)_minmax(0,1fr)]">
-            <div className="flex min-h-0 flex-col gap-4 lg:overflow-y-auto lg:pr-1">
+          {/* Left: estimate + progress at full size. Right: the map, which stays in view while the
+              page scrolls. The page may be taller than one screen, which is fine. */}
+          <div className="grid gap-4 lg:grid-cols-[minmax(19rem,25rem)_minmax(0,1fr)] lg:items-start">
+            <div className="flex flex-col gap-4">
               {eta && <DeliveryEstimate eta={eta} compact />}
               <section aria-label="Shipment progress" className="rounded-2xl border border-ink/10 bg-white p-5">
                 <h2 className="mb-4 text-lg font-semibold text-ink">Shipment progress</h2>
@@ -69,7 +69,7 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
               className={
                 expanded
                   ? 'fixed inset-0 z-[2000] flex flex-col bg-white'
-                  : 'flex min-h-[22rem] flex-col overflow-hidden rounded-2xl border border-ink/10 bg-white'
+                  : 'flex h-[26rem] flex-col overflow-hidden rounded-2xl border border-ink/10 bg-white lg:sticky lg:top-4 lg:h-[36rem]'
               }
             >
               <div className="flex items-center justify-between gap-3 border-b border-ink/10 px-5 py-3">
@@ -88,7 +88,7 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
                   {expanded ? 'Close full map' : 'View full map'}
                 </button>
               </div>
-              <div className="relative min-h-[18rem] flex-1">
+              <div className="relative min-h-0 flex-1">
                 <div className="absolute inset-0">
                   <TrackingMap
                     pickupCity={data.pickupCity}
