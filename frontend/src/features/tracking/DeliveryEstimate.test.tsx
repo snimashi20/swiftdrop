@@ -21,6 +21,8 @@ describe('formatDelay', () => {
     expect(formatDelay(45)).toBe('45 min');
     expect(formatDelay(120)).toBe('2 h');
     expect(formatDelay(135)).toBe('2 h 15 min');
+    expect(formatDelay(1440)).toBe('1 day');
+    expect(formatDelay(17356)).toBe('12 days 1 h');
   });
 });
 

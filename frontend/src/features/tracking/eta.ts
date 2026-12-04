@@ -26,9 +26,15 @@ export function formatShort(iso: string, now: Date = new Date()): string {
   return dayLabel(iso, now) === 'today' ? formatClock(iso) : `${dayLabel(iso, now)}, ${formatClock(iso)}`;
 }
 
-/** 45 -> "45 min", 135 -> "2 h 15 min". */
+/** 45 -> "45 min", 135 -> "2 h 15 min", 17356 -> "12 days 1 h". */
 export function formatDelay(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
+  if (minutes >= 1440) {
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor((minutes % 1440) / 60);
+    const dayText = `${days} ${days === 1 ? 'day' : 'days'}`;
+    return hours === 0 ? dayText : `${dayText} ${hours} h`;
+  }
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
