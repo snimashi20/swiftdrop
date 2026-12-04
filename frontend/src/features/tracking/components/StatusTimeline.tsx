@@ -1,9 +1,11 @@
 import { MAIN_STEPS, STATUS_LABEL } from '../statusMeta';
-import type { ParcelStatus, TimelineEntry } from '../types';
+import { formatShort } from '../eta';
+import type { EtaResult, ParcelStatus, TimelineEntry } from '../types';
 
 interface Props {
   status: ParcelStatus;
   timeline: TimelineEntry[];
+  eta?: EtaResult | null; // optional: adds a time under each step
 }
 
 function formatTime(iso: string): string {
@@ -12,11 +14,12 @@ function formatTime(iso: string): string {
 }
 
 /** Progress steps + history list. Reused by the customer parcel detail page. */
-export default function StatusTimeline({ status, timeline }: Props) {
+export default function StatusTimeline({ status, timeline, eta }: Props) {
   const reached = new Set(timeline.map((e) => e.status));
   const failed = status === 'FAILED';
   const cancelled = status === 'CANCELLED';
   const history = [...timeline].reverse(); // newest first
+  const etaStep = (step: ParcelStatus) => eta?.steps.find((x) => x.status === step);
 
   return (
     <div className="space-y-6">
@@ -59,6 +62,20 @@ export default function StatusTimeline({ status, timeline }: Props) {
               <span className={`mt-2 text-xs ${done ? 'font-semibold text-ink' : 'text-ink/40'}`}>
                 {STATUS_LABEL[step]}
               </span>
+              {(() => {
+                const t = etaStep(step);
+                if (t?.actualAt) {
+                  return <span className="mt-0.5 text-[11px] text-ink/60">{formatShort(t.actualAt)}</span>;
+                }
+                if (t?.expectedAt) {
+                  return (
+                    <span className={`mt-0.5 text-[11px] ${eta?.delayed ? 'text-amber-700' : 'text-ink/40'}`}>
+                      by {formatShort(t.expectedAt)}
+                    </span>
+                  );
+                }
+                return null;
+              })()}
             </li>
           );
         })}

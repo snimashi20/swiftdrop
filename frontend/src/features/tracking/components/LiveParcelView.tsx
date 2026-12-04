@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import DeliveryEstimate from './DeliveryEstimate';
 import ShipmentInfoBar from './ShipmentInfoBar';
 import StatusTimeline from './StatusTimeline';
 import TrackingMap from './TrackingMap';
 import { TRACKING_NUMBER_REGEX } from '../statusMeta';
+import { useEta } from '../useEta';
 import { useLiveTracking } from '../useLiveTracking';
 
 /**
@@ -12,6 +14,7 @@ import { useLiveTracking } from '../useLiveTracking';
 export default function LiveParcelView({ trackingNumber }: { trackingNumber: string }) {
   const valid = TRACKING_NUMBER_REGEX.test(trackingNumber);
   const { data, loading, error, live } = useLiveTracking(valid ? trackingNumber : '');
+  const eta = useEta(valid ? trackingNumber : '', data?.status);
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
@@ -48,6 +51,8 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
       {data && (
         <div className="space-y-5">
           <ShipmentInfoBar data={data} />
+
+          {eta && <DeliveryEstimate eta={eta} />}
 
           <section
             aria-label="Live tracking"
@@ -90,7 +95,7 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
 
           <section className="rounded-2xl border border-ink/10 bg-white p-5">
             <h2 className="mb-4 text-lg font-semibold text-ink">Shipment progress</h2>
-            <StatusTimeline status={data.status} timeline={data.timeline} />
+            <StatusTimeline status={data.status} timeline={data.timeline} eta={eta} />
           </section>
         </div>
       )}

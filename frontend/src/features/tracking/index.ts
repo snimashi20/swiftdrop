@@ -6,5 +6,7 @@ export { default as LiveParcelView } from './components/LiveParcelView';
 export { default as StatusTimeline } from './components/StatusTimeline';
 export { default as StatusBadge } from './components/StatusBadge';
 export { default as TrackingMap } from './components/TrackingMap';
+export { default as DeliveryEstimate } from './components/DeliveryEstimate';
 export { useLiveTracking } from './useLiveTracking';
+export { useEta } from './useEta';
 export * from './types';
