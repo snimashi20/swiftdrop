@@ -18,12 +18,12 @@ export default function DeliveryEstimate({ eta, compact = false }: { eta: EtaRes
     if (!deliveredAt) return null;
     return (
       <section aria-label="Delivery estimate" className="flex items-center gap-4 rounded-2xl border border-green-200 bg-green-50 p-5">
-        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-green-100 text-green-800">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-green-100 text-green-800">
           <Icon><path d="M20 6L9 17l-5-5" /></Icon>
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-green-900/70">Delivered</p>
-          <p className="mt-0.5 text-2xl font-semibold text-ink">{capitalize(formatShort(deliveredAt))}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-green-900/70">Delivered</p>
+          <p className="mt-0.5 font-display text-xl font-bold text-ink">{capitalize(formatShort(deliveredAt))}</p>
         </div>
       </section>
     );
@@ -42,7 +42,7 @@ export default function DeliveryEstimate({ eta, compact = false }: { eta: EtaRes
     untilStart > 1 ? `Arriving in about ${formatDelay(untilStart)}` : 'Could arrive at any moment in this window';
 
   return (
-    <section aria-label="Delivery estimate" className="overflow-hidden rounded-2xl border border-ink/10 bg-white">
+    <section aria-label="Delivery estimate" className="overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm">
       {eta.delayed && (
         <div role="status" className="flex items-start gap-3 border-b border-amber-200 bg-amber-50 px-5 py-3 text-amber-900">
           <span className="mt-0.5 shrink-0">
@@ -60,13 +60,13 @@ export default function DeliveryEstimate({ eta, compact = false }: { eta: EtaRes
 
       <div className={`flex flex-col gap-4 p-5 ${compact ? '' : 'md:flex-row md:items-center md:justify-between'}`}>
         <div className="flex items-center gap-4">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-coral/10 text-coral">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-coral/10 text-coral">
             <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink/50">Estimated arrival</p>
-            <p className={`mt-0.5 font-semibold text-ink ${compact ? 'text-xl' : 'text-2xl'}`}>{headline}</p>
-            <p className="text-sm text-ink/60">{countdown}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-coral">Estimated arrival</p>
+            <p className={`mt-1 font-display font-bold text-ink ${compact ? 'text-lg' : 'text-xl'}`}>{headline}</p>
+            <p className="mt-0.5 text-xs text-ink/55">{countdown}</p>
           </div>
         </div>
 
@@ -74,8 +74,8 @@ export default function DeliveryEstimate({ eta, compact = false }: { eta: EtaRes
           <div className="flex items-center gap-3 rounded-xl bg-ink px-4 py-3 text-white">
             <Icon><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M9 12l2 2 4-4" /></Icon>
             <div>
-              <p className="text-xs text-white/70">Latest delivery by</p>
-              <p className="font-semibold">{capitalize(formatShort(eta.latestDeliveryBy))}</p>
+              <p className="text-[11px] text-white/70">Latest delivery by</p>
+              <p className="text-sm font-semibold">{capitalize(formatShort(eta.latestDeliveryBy))}</p>
             </div>
           </div>
         )}

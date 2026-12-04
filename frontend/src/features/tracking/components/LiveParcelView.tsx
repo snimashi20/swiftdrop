@@ -58,8 +58,8 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
           <div className="grid gap-4 lg:grid-cols-[minmax(19rem,25rem)_minmax(0,1fr)] lg:items-start">
             <div className="flex flex-col gap-4">
               {eta && <DeliveryEstimate eta={eta} compact />}
-              <section aria-label="Shipment progress" className="rounded-2xl border border-ink/10 bg-white p-5">
-                <h2 className="mb-4 text-lg font-semibold text-ink">Shipment progress</h2>
+              <section aria-label="Shipment progress" className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-6">
+                <h2 className="mb-4 font-display text-xl font-bold text-ink">Shipment progress</h2>
                 <StatusTimeline status={data.status} timeline={data.timeline} eta={eta} orientation="vertical" />
               </section>
             </div>
@@ -69,12 +69,12 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
               className={
                 expanded
                   ? 'fixed inset-0 z-[2000] flex flex-col bg-white'
-                  : 'flex h-[26rem] flex-col overflow-hidden rounded-2xl border border-ink/10 bg-white lg:sticky lg:top-4 lg:h-[36rem]'
+                  : 'flex h-[26rem] flex-col overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm lg:sticky lg:top-4 lg:h-[36rem]'
               }
             >
               <div className="flex items-center justify-between gap-3 border-b border-ink/10 px-5 py-3">
                 <div className="flex items-center gap-3">
-                  <h2 className="text-lg font-semibold text-ink">Live tracking</h2>
+                  <h2 className="font-display text-xl font-bold text-ink">Live tracking</h2>
                   <span className="flex items-center gap-1.5 text-xs text-ink/60" aria-live="polite">
                     <span className={`h-2 w-2 rounded-full ${live ? 'bg-green-500' : 'bg-ink/20'}`} />
                     {live ? 'Live' : 'Connecting…'}
@@ -83,7 +83,7 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
                 <button
                   type="button"
                   onClick={() => setExpanded((v) => !v)}
-                  className="rounded-xl border border-ink/15 bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-ink/5"
+                  className="rounded-xl border border-ink/10 bg-white px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-mist"
                 >
                   {expanded ? 'Close full map' : 'View full map'}
                 </button>
