@@ -89,7 +89,7 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
                 </button>
               </div>
               <div className="relative min-h-[20rem] flex-1">
-                <div className="absolute inset-0">
+                <div className="absolute inset-0 isolate">
                   <TrackingMap
                     pickupCity={data.pickupCity}
                     dropoffCity={data.dropoffCity}
