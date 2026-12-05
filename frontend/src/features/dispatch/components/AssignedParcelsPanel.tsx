@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { MapPin } from "lucide-react";
+import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../../../lib/api";
+import { shipmentPath } from "../../tracking/paths";
 import { assignedParcelsApi } from "../assigned";
 import type { AssignedParcel } from "../assigned";
 import type { Page } from "../types";
@@ -97,14 +100,24 @@ export function AssignedParcelsPanel() {
                       </td>
                       <td className="px-4 py-3 text-ink/60">{new Date(parcel.assignedAt).toLocaleString()}</td>
                       <td className="px-4 py-3 text-right">
-                        {["CREATED", "PICKED_UP"].includes(parcel.status) && (
-                          <button
-                            onClick={() => setReassigning(parcel)}
-                            className="rounded-lg border border-ink/15 px-3 py-1.5 text-xs font-semibold hover:bg-ink hover:text-white transition"
+                        <div className="flex justify-end gap-2">
+                          <Link
+                            to={shipmentPath(parcel.trackingNumber)}
+                            aria-label={`Track ${parcel.trackingNumber}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-ink/15 px-3 py-1.5 text-xs font-semibold transition hover:bg-ink hover:text-white"
                           >
-                            Reassign
-                          </button>
-                        )}
+                            <MapPin size={13} />
+                            Track
+                          </Link>
+                          {["CREATED", "PICKED_UP"].includes(parcel.status) && (
+                            <button
+                              onClick={() => setReassigning(parcel)}
+                              className="rounded-lg border border-ink/15 px-3 py-1.5 text-xs font-semibold hover:bg-ink hover:text-white transition"
+                            >
+                              Reassign
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
