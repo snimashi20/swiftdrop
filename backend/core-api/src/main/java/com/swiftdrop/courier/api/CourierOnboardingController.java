@@ -57,4 +57,17 @@ public class CourierOnboardingController {
                 .contentType(mediaType)
                 .body(resource);
     }
+
+    @GetMapping("/proofs/{filename}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Fetch delivery proof photo", description = "Streams a stored delivery proof image (JPEG or PNG) for authenticated users.")
+    public ResponseEntity<Resource> getDeliveryProof(@PathVariable String filename) {
+        Resource resource = fileStorageService.loadProof(filename);
+        MediaType mediaType = filename.toLowerCase().endsWith(".png")
+                ? MediaType.IMAGE_PNG
+                : MediaType.IMAGE_JPEG;
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .body(resource);
+    }
 }
