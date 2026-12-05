@@ -3,8 +3,10 @@ name: CI
 on:
   pull_request:
     branches: [develop, main]
+  # Pushes to main run this through cd.yml (tests gate the deploy), so not listed here.
   push:
-    branches: [develop, main]
+    branches: [develop]
+  workflow_call:
 
 jobs:
   backend:
