@@ -46,6 +46,7 @@ import { RoleSelectionPage } from "./features/auth/RoleSelectionPage";
 import { WaitingApprovalPage } from "./features/auth/WaitingApprovalPage";
 import { MyNotificationsPage } from "./features/notifications/MyNotificationsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { HomePage } from "./features/home";
 
 function PublicRedirect() {
   const { user } = useAuth();
@@ -60,6 +61,7 @@ export function App() {
   return (
     <AuthProvider>
       <Routes>
+        <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/merchant/register" element={<MerchantRegisterPage />} />
