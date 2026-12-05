@@ -1,0 +1,195 @@
+# SwiftDrop production stack for a single small EC2 instance (t4g.small, 2 GB RAM + swap).
+#
+# Differences from the root docker-compose.yml:
+#   - images are pulled from ECR (built by deploy.sh), never built on the server
+#   - only Caddy publishes ports (80/443); Postgres, RabbitMQ and Mailpit stay internal
+#   - every JVM has a hard heap cap so the whole stack fits in 2 GB
+#   - Caddy terminates HTTPS for swiftdropto.homes and forwards to the frontend nginx,
+#     which already routes /api, /ws, /oauth2 and /login/oauth2 to the right service
+#
+# Secrets and per-environment values come from .env next to this file on the server
+# (template: env.prod.example). Run from that directory:  docker compose up -d
+
+x-jvm-service: &jvm-service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    mem_limit: 64m
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # Small-box tuning: the defaults assume far more memory than we have.
+    command: >
+      postgres
+      -c shared_buffers=64MB
+      -c effective_cache_size=192MB
+      -c work_mem=2MB
+      -c maintenance_work_mem=32MB
+      -c max_connections=30
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+
+  rabbitmq:
+    # No management plugin: saves ~100 MB and keeps the admin UI off the internet.
+    image: rabbitmq:3-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    mem_limit: 256m
+
+  # Catches outgoing mail until a real SMTP provider is configured in .env (MAIL_HOST etc.).
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    mem_limit: 64m
+
+  core-api:
+    <<: *jvm-service
+    image: ${REGISTRY}/swiftdrop/core-api:${TAG:-latest}
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      JAVA_TOOL_OPTIONS: >-
+        -Xmx320m -Xss512k -XX:+UseSerialGC
+        -XX:ReservedCodeCacheSize=48m -XX:TieredStopAtLevel=1
+      # Behind Caddy + nginx: trust X-Forwarded-* so redirects and OAuth URLs are https.
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_POOL_SIZE: 5
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URI: https://${SITE_DOMAIN}/login/oauth2/code/google
+      JWT_SECRET: ${JWT_SECRET}
+      FRONTEND_BASE_URL: https://${SITE_DOMAIN}
+      CORS_ALLOWED_ORIGINS: https://${SITE_DOMAIN},https://www.${SITE_DOMAIN}
+      SWIFTDROP_UPLOAD_DIR: /app/uploads/proofs
+      PRICING_STRATEGY: ${PRICING_STRATEGY:-STANDARD}
+    volumes:
+      - courier_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+    mem_limit: 560m
+
+  notification-service:
+    <<: *jvm-service
+    image: ${REGISTRY}/swiftdrop/notification-service:${TAG:-latest}
+    depends_on:
+      core-api: { condition: service_healthy }   # core-api owns the schema migrations
+    environment:
+      JAVA_TOOL_OPTIONS: >-
+        -Xmx160m -Xss512k -XX:+UseSerialGC
+        -XX:ReservedCodeCacheSize=32m -XX:TieredStopAtLevel=1
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_POOL_SIZE: 3
+      SPRING_FLYWAY_ENABLED: "false"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-noreply@swiftdropto.homes}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-SwiftDrop}
+      JWT_SECRET: ${JWT_SECRET}
+    mem_limit: 320m
+
+  ai-assistant:
+    <<: *jvm-service
+    image: ${REGISTRY}/swiftdrop/ai-assistant:${TAG:-latest}
+    depends_on:
+      core-api: { condition: service_healthy }
+    environment:
+      JAVA_TOOL_OPTIONS: >-
+        -Xmx128m -Xss512k -XX:+UseSerialGC
+        -XX:ReservedCodeCacheSize=32m -XX:TieredStopAtLevel=1
+      CORE_API_BASE_URL: http://core-api:8080
+      AI_ASSISTANT_PORT: 8083
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      # Spring AI refuses an empty key even in mock mode; "disabled" is the app's own placeholder.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-disabled}
+    mem_limit: 288m
+
+  frontend:
+    image: ${REGISTRY}/swiftdrop/frontend:${TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      - core-api
+    mem_limit: 32m
+
+  # Opt-in webhook receiver for merchant demos:  docker compose --profile merchant-demo up -d
+  mock-merchant-store:
+    <<: *jvm-service
+    profiles: ["merchant-demo"]
+    image: ${REGISTRY}/swiftdrop/mock-merchant-store:${TAG:-latest}
+    environment:
+      JAVA_TOOL_OPTIONS: >-
+        -Xmx96m -Xss512k -XX:+UseSerialGC
+        -XX:ReservedCodeCacheSize=32m -XX:TieredStopAtLevel=1
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+    mem_limit: 224m
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
+  rabbitmq_data:
+  courier_uploads:
