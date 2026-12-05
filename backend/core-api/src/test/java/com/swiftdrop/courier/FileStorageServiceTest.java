@@ -1,11 +1,13 @@
 package com.swiftdrop.courier;
 
 import com.swiftdrop.common.exception.BadRequestException;
+import com.swiftdrop.common.exception.NotFoundException;
 import com.swiftdrop.courier.service.FileStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.Resource;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.nio.file.Files;
@@ -40,7 +42,7 @@ class FileStorageServiceTest {
         MockMultipartFile jpeg = new MockMultipartFile("photo", "proof.jpg", "image/jpeg", "fake-jpeg".getBytes());
         String jpegPath = fileStorageService.store(jpeg);
         assertNotNull(jpegPath);
-        assertTrue(jpegPath.startsWith("/uploads/proofs/"));
+        assertTrue(jpegPath.startsWith("/api/v1/courier/proofs/"));
         assertTrue(jpegPath.endsWith(".jpg"));
         assertEquals(1L, Files.list(tempDir).count());
 
@@ -70,5 +72,25 @@ class FileStorageServiceTest {
 
         MockMultipartFile text = new MockMultipartFile("photo", "script.txt", "text/plain", "hello".getBytes());
         assertThrows(BadRequestException.class, () -> fileStorageService.store(text));
+    }
+
+    @Test
+    @DisplayName("Stored delivery proof can be loaded back by filename")
+    void loadProof_existingFile_returnsReadableResource() {
+        MockMultipartFile jpeg = new MockMultipartFile("photo", "proof.jpg", "image/jpeg", "fake-jpeg".getBytes());
+        String storedPath = fileStorageService.store(jpeg);
+        String filename = storedPath.substring("/api/v1/courier/proofs/".length());
+
+        Resource resource = fileStorageService.loadProof(filename);
+        assertNotNull(resource);
+        assertTrue(resource.exists());
+        assertTrue(resource.isReadable());
+    }
+
+    @Test
+    @DisplayName("Invalid or missing proof filename is rejected safely")
+    void loadProof_invalidOrMissing_throwsExpectedException() {
+        assertThrows(BadRequestException.class, () -> fileStorageService.loadProof("../secret.txt"));
+        assertThrows(NotFoundException.class, () -> fileStorageService.loadProof("does-not-exist.jpg"));
     }
 }

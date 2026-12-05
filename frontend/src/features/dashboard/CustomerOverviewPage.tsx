@@ -308,7 +308,7 @@ export const CustomerOverviewPage: React.FC = () => {
             </p>
             <div className="mt-5">
               <Link
-                to="/track"
+                to="/shipments"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-coral px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-coral/30 transition hover:bg-coral/90"
               >
                 <span>Open tracking page</span>
