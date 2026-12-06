@@ -81,7 +81,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         if (existingUserOpt.isPresent()) {
             User user = existingUserOpt.get();
             if ("wslrperera@gmail.com".equalsIgnoreCase(email)) {
-                user.setRole(Role.ADMIN);
+                user.setRole(Role.storageName(Role.ADMIN));
                 user.setStatus("ACTIVE");
                 user.setEnabled(true);
             }
@@ -144,7 +144,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         // New Google user registration flow
         String requestedRole = extractAndClearRole(request, response);
         if ("wslrperera@gmail.com".equalsIgnoreCase(email)) {
-            requestedRole = Role.ADMIN;
+            requestedRole = Role.storageName(Role.ADMIN);
         }
         boolean requiresApproval = Role.requiresApproval(requestedRole);
 
@@ -217,8 +217,9 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             response.addCookie(clearCookie);
         }
 
-        // Normalize or fallback to ROLE_CUSTOMER (disallowing ADMIN/DISPATCHER)
-        return Role.normalizeOrDefault(role, Role.CUSTOMER);
+        // Normalize or fall back to CUSTOMER (disallowing ADMIN/DISPATCHER). Stored bare, without
+        // the ROLE_ prefix, because that is what the users.role column holds; see Role.storageName.
+        return Role.storageName(Role.normalizeOrDefault(role, Role.CUSTOMER));
     }
 
     private String pendingApprovalUrl() {

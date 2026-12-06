@@ -93,4 +93,50 @@ class FileStorageServiceTest {
         assertThrows(BadRequestException.class, () -> fileStorageService.loadProof("../secret.txt"));
         assertThrows(NotFoundException.class, () -> fileStorageService.loadProof("does-not-exist.jpg"));
     }
+
+        @Test
+    @DisplayName("Null MIME content type throws BadRequestException")
+    void store_nullContentType_throwsBadRequest() {
+        MockMultipartFile noType = new MockMultipartFile("photo", "file.bin", null, "data".getBytes());
+        assertThrows(BadRequestException.class, () -> fileStorageService.store(noType));
+    }
+
+    @Test
+    @DisplayName("storeDocument validates file and category, stores under category, and loads back")
+    void storeAndLoadDocument_validAndInvalidCases() {
+        // Null and empty file
+        assertThrows(BadRequestException.class, () -> fileStorageService.storeDocument(null, "nic"));
+        MockMultipartFile empty = new MockMultipartFile("nic", "a.jpg", "image/jpeg", new byte[0]);
+        assertThrows(BadRequestException.class, () -> fileStorageService.storeDocument(empty, "nic"));
+
+        // Null and invalid category
+        MockMultipartFile validJpg = new MockMultipartFile("nic", "front.jpg", "image/jpeg", "jpg".getBytes());
+        assertThrows(BadRequestException.class, () -> fileStorageService.storeDocument(validJpg, null));
+        assertThrows(BadRequestException.class, () -> fileStorageService.storeDocument(validJpg, "../evil"));
+
+        // Valid store + load
+        String url = fileStorageService.storeDocument(validJpg, "nic");
+        assertTrue(url.startsWith("/api/v1/courier/documents/nic/"));
+        String filename = url.substring("/api/v1/courier/documents/nic/".length());
+
+        Resource loaded = fileStorageService.loadDocument("nic", filename);
+        assertTrue(loaded.exists());
+        assertTrue(loaded.isReadable());
+    }
+
+    @Test
+    @DisplayName("loadDocument rejects invalid paths and missing files")
+    void loadDocument_invalidOrMissing_throwsExpectedException() {
+        assertThrows(BadRequestException.class, () -> fileStorageService.loadDocument(null, "a.jpg"));
+        assertThrows(BadRequestException.class, () -> fileStorageService.loadDocument("../bad", "a.jpg"));
+        assertThrows(BadRequestException.class, () -> fileStorageService.loadDocument("nic", null));
+        assertThrows(BadRequestException.class, () -> fileStorageService.loadDocument("nic", "../bad.jpg"));
+        assertThrows(NotFoundException.class, () -> fileStorageService.loadDocument("nic", "missing.jpg"));
+    }
+
+    @Test
+    @DisplayName("loadProof rejects null filename")
+    void loadProof_nullFilename_throwsBadRequest() {
+        assertThrows(BadRequestException.class, () -> fileStorageService.loadProof(null));
+    }
 }

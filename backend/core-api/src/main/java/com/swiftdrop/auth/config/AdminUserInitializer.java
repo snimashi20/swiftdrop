@@ -23,7 +23,7 @@ public class AdminUserInitializer implements CommandLineRunner {
         userRepository.findByEmail(adminEmail).ifPresentOrElse(
                 user -> {
                     if (!Role.ADMIN.equals(user.getRole()) && !"ADMIN".equalsIgnoreCase(user.getRole())) {
-                        user.setRole(Role.ADMIN);
+                        user.setRole(Role.storageName(Role.ADMIN));
                         user.setStatus("ACTIVE");
                         user.setEnabled(true);
                         userRepository.save(user);
@@ -34,7 +34,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                     User adminUser = User.builder()
                             .email(adminEmail)
                             .fullName("Sadeepa Perera")
-                            .role(Role.ADMIN)
+                            .role(Role.storageName(Role.ADMIN))
                             .status("ACTIVE")
                             .enabled(true)
                             .provider("GOOGLE")
@@ -59,7 +59,7 @@ public class AdminUserInitializer implements CommandLineRunner {
                     .email(email)
                     .fullName(fullName)
                     .phoneNumber(phone)
-                    .role(role)
+                    .role(Role.storageName(role))
                     .status(status)
                     .enabled(enabled)
                     .provider("LOCAL")
