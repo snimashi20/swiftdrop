@@ -178,7 +178,7 @@ describe("CustomerOverviewPage", () => {
     expect(await screen.findByText("Hello, Kasun.")).toBeInTheDocument();
     // All-time total elements displayed in "Total parcels"
     expect(screen.getByText("Total parcels")).toBeInTheDocument();
-    expect(screen.getByText("30")).toBeInTheDocument();
+    expect(await screen.findByText("30")).toBeInTheDocument();
     expect(screen.getByText("30 shipments recorded")).toBeInTheDocument();
 
     // Derived from the 10 fetched shipments
