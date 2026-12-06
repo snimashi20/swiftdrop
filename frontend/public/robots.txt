@@ -1,0 +1,20 @@
+User-agent: *
+Allow: /$
+Allow: /track
+Allow: /signup
+Allow: /login
+Allow: /calculator
+Allow: /merchant/register
+Allow: /courier/register
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /admin/
+Disallow: /fleet
+Disallow: /parcels
+Disallow: /profile
+Disallow: /settings
+Disallow: /notifications
+Disallow: /webhooks
+Disallow: /oauth/
+
+Sitemap: https://swiftdropto.homes/sitemap.xml
