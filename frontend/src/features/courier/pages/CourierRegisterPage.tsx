@@ -84,7 +84,7 @@ const schema = z.object({
     .min(5, "Enter a full residential address (e.g. No. 45, Galle Road, Colombo)")
     .max(300),
 
-  vehicleType: z.enum(["BICYCLE", "MOTORBIKE", "THREE_WHEELER", "CAR", "VAN"] as const, {
+    vehicleType: z.enum(["MOTORBIKE", "THREE_WHEELER", "CAR", "VAN"] as const, {
     errorMap: () => ({ message: "Select your vehicle type" }),
   }),
 
@@ -135,7 +135,6 @@ const VEHICLE_OPTIONS: { value: VehicleType; label: string }[] = [
   { value: "THREE_WHEELER", label: "Three-Wheeler (Tuk-Tuk)" },
   { value: "CAR", label: "Car" },
   { value: "VAN", label: "Delivery Van" },
-  { value: "BICYCLE", label: "Bicycle" },
 ];
 
 export function CourierRegisterPage() {

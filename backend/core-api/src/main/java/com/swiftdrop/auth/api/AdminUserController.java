@@ -1,5 +1,6 @@
 package com.swiftdrop.auth.api;
 
+import com.swiftdrop.auth.domain.Role;
 import com.swiftdrop.auth.domain.User;
 import com.swiftdrop.auth.dto.AdminUserDetailsResponseDto;
 import com.swiftdrop.auth.dto.CreateStaffRequestDto;
@@ -262,7 +263,9 @@ public class AdminUserController {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("User not found with id: " + id));
 
-        user.setRole(roleDto.getRole().trim().toUpperCase());
+        // Stored bare: an admin who sends "ROLE_COURIER" must not create the prefix mismatch that
+        // Role.storageName exists to prevent.
+        user.setRole(Role.strip(roleDto.getRole()));
         User updated = userRepository.save(user);
 
         return ResponseEntity.ok(mapToDto(updated));
