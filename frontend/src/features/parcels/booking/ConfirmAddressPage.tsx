@@ -104,7 +104,7 @@ export function ConfirmAddressPage() {
       />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-        <div className="relative h-[50vh] min-h-80 overflow-hidden rounded-2xl border border-ink/5 bg-mist shadow-sm lg:h-[calc(100vh-14rem)] lg:min-h-[420px]">
+        <div className="relative isolate h-[50vh] min-h-80 overflow-hidden rounded-2xl border border-ink/5 bg-mist shadow-sm lg:h-[calc(100vh-14rem)] lg:min-h-[420px]">
           <div ref={mapDiv} className="h-full w-full" data-testid="map" />
 
           {/* The pin stays in the middle; the map moves underneath it. The pin's tip marks the exact spot. */}
