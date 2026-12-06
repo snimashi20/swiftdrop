@@ -1,6 +1,7 @@
 package com.swiftdrop.courier;
 
 import com.swiftdrop.common.exception.BadRequestException;
+import com.swiftdrop.common.exception.NotFoundException;
 import com.swiftdrop.courier.domain.DeliveryProof;
 import com.swiftdrop.courier.domain.FailureReason;
 import com.swiftdrop.courier.dto.CourierDeliveryResponse;
@@ -168,5 +169,57 @@ class CourierServiceTest {
         verify(parcelRepository).save(parcel);
         verify(parcelStatusService).changeStatus(
                 99L, ParcelStatus.FAILED, "COURIER", 55L, "Failed: RECIPIENT_NOT_AVAILABLE - Gate locked");
+    }
+
+        @Test
+    @DisplayName("updateStatus rejects null/blank status and missing parcel")
+    void updateStatus_blankStatusAndMissingParcel_throwExpectedExceptions() {
+        when(parcelRepository.findById(99L)).thenReturn(Optional.of(parcel));
+
+        UpdateStatusRequest nullReq = new UpdateStatusRequest();
+        nullReq.setStatus(null);
+        assertThrows(BadRequestException.class, () -> courierService.updateStatus(101L, 55L, 99L, nullReq));
+
+        UpdateStatusRequest blankReq = new UpdateStatusRequest();
+        blankReq.setStatus("   ");
+        assertThrows(BadRequestException.class, () -> courierService.updateStatus(101L, 55L, 99L, blankReq));
+
+        when(parcelRepository.findById(404L)).thenReturn(Optional.empty());
+        assertThrows(NotFoundException.class, () -> courierService.updateStatus(101L, 55L, 404L, blankReq));
+    }
+
+    @Test
+    @DisplayName("failParcel handles null note cleanly")
+    void failParcel_nullNote_succeeds() {
+        when(parcelRepository.findById(99L)).thenReturn(Optional.of(parcel));
+        when(deliveryProofRepository.findByParcelId(99L)).thenReturn(Optional.empty());
+
+        FailParcelRequest req = new FailParcelRequest();
+        req.setReason(FailureReason.DAMAGED);
+        req.setNote(null);
+
+        CourierDeliveryResponse res = courierService.failParcel(101L, 55L, 99L, req);
+        assertEquals("FAILED", res.getStatus());
+        verify(parcelStatusService).changeStatus(99L, ParcelStatus.FAILED, "COURIER", 55L, "Failed: DAMAGED");
+    }
+
+    @Test
+    @DisplayName("getTodayDeliveries normalizes legacy proof paths and handles null dropoff/status")
+    void getTodayDeliveries_normalizesLegacyProofAndHandlesNullFields() {
+        parcel.setDropoff(null);
+        parcel.setStatus(null);
+        DeliveryProof legacyProof = DeliveryProof.builder()
+                .parcelId(99L)
+                .photoPath("/uploads/proofs/legacy.jpg")
+                .build();
+
+        when(parcelRepository.findTodayDeliveriesForCourier(eq(101L), any())).thenReturn(List.of(parcel));
+        when(deliveryProofRepository.findByParcelId(99L)).thenReturn(Optional.of(legacyProof));
+
+        List<CourierDeliveryResponse> results = courierService.getTodayDeliveries(101L);
+
+        assertEquals("/api/v1/courier/proofs/legacy.jpg", results.get(0).getProofPhotoUrl());
+        assertEquals("", results.get(0).getDeliveryAddress());
+        assertNull(results.get(0).getStatus());
     }
 }
