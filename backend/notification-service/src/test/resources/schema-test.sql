@@ -3,6 +3,7 @@
 --   notification_log V202610262300 .. V202611141100
 --   merchants       V202610261600 (only the columns the recipient lookup reads)
 --   parcels         V202610261500 (only the columns the recipient lookup reads)
+--   courier_profiles V202610261800 (only the columns the recipient lookup reads)
 CREATE TABLE IF NOT EXISTS users (
     id BIGSERIAL PRIMARY KEY,
     email VARCHAR(255) NOT NULL UNIQUE,
@@ -39,7 +40,9 @@ CREATE TABLE IF NOT EXISTS notification_log (
     CONSTRAINT uq_notification_log_event_recipient_type UNIQUE (event_id, recipient_user_id, type)
 );
 
--- The recipient lookup joins these two to find the merchant owner and the assigned courier.
+-- The recipient lookup joins these to find the merchant owner and the assigned courier. The
+-- courier hop is parcels.assigned_courier_id -> courier_profiles.id -> users.id, so the profile
+-- table has to be here too: the column is a profile id, never a user id.
 CREATE TABLE IF NOT EXISTS merchants (
     id      BIGSERIAL PRIMARY KEY,
     user_id BIGINT UNIQUE
@@ -48,4 +51,9 @@ CREATE TABLE IF NOT EXISTS merchants (
 CREATE TABLE IF NOT EXISTS parcels (
     id                  BIGSERIAL PRIMARY KEY,
     assigned_courier_id BIGINT
+);
+
+CREATE TABLE IF NOT EXISTS courier_profiles (
+    id      BIGSERIAL PRIMARY KEY,
+    user_id BIGINT UNIQUE
 );

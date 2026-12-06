@@ -130,11 +130,56 @@ class NotificationEventFlowTest {
         assertThat(new String(dead.getBody(), StandardCharsets.UTF_8)).isEqualTo("this is not json");
     }
 
+    /**
+     * The courier hop: parcels.assigned_courier_id is a courier_profiles.id, so reaching the
+     * courier takes two joins. The profile id here is deliberately one no user owns, and a decoy
+     * user is parked on that id, so a lookup that treats the column as a user id resolves the
+     * decoy instead of the courier - which is exactly what it used to do.
+     */
+    @Test
+    void assignedCourierIsNotifiedThroughTheirCourierProfile() {
+        Long customerId = createCustomer("0759876543");
+        Long courierUserId = createUser("Test Courier", "0761112223");
+
+        // Past every existing users.id, so the old single join could never match by accident.
+        long profileId = jdbc.queryForObject("SELECT COALESCE(MAX(id), 0) + 1000 FROM users", Long.class);
+        jdbc.update("INSERT INTO courier_profiles (id, user_id) VALUES (?, ?)", profileId, courierUserId);
+        jdbc.update("INSERT INTO users (id, email, full_name) VALUES (?, ?, ?)",
+                profileId, "decoy" + profileId + "@example.com", "Decoy Not A Courier");
+
+        Long parcelId = jdbc.queryForObject(
+                "INSERT INTO parcels (assigned_courier_id) VALUES (?) RETURNING id", Long.class, profileId);
+        ParcelStatusChangedEvent event = new ParcelStatusChangedEvent(UUID.randomUUID(), parcelId,
+                "SDCOUR13R001", "PICKED_UP", "IN_TRANSIT", Instant.now(), "COURIER", customerId, null,
+                "On the way");
+
+        rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE, RabbitConfig.ROUTING_KEY, event);
+
+        // The customer's three channels plus the courier's single in-app row.
+        await().atMost(Duration.ofSeconds(15)).until(() -> sentRows(event.eventId()) == 4);
+
+        List<NotificationLog> rows = logs.findByEventId(event.eventId());
+        assertThat(rows).extracting(NotificationLog::getRecipientUserId)
+                .contains(courierUserId)
+                .doesNotContain(profileId);
+
+        NotificationLog courierRow = rows.stream()
+                .filter(row -> courierUserId.equals(row.getRecipientUserId()))
+                .findFirst().orElseThrow();
+        assertThat(courierRow.getRecipientRole()).isEqualTo("COURIER");
+        assertThat(courierRow.getType()).isEqualTo(NotificationType.IN_APP);
+    }
+
     private Long createCustomer(String phone) {
+        return createUser("Test Customer", phone);
+    }
+
+    /** A users row with a unique e-mail, whatever the role; the directory reads contact details only. */
+    private Long createUser(String fullName, String phone) {
         String email = "c" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         return jdbc.queryForObject(
                 "INSERT INTO users (email, full_name, phone_number) VALUES (?, ?, ?) RETURNING id",
-                Long.class, email, "Test Customer", phone);
+                Long.class, email, fullName, phone);
     }
 
     private static ParcelStatusChangedEvent event(Long customerId, String trackingNumber) {
