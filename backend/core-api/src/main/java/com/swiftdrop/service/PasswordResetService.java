@@ -9,6 +9,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -49,6 +50,7 @@ public class PasswordResetService {
     private final SecureRandom secureRandom = new SecureRandom();
     private final Map<String, OtpChallenge> challenges = new ConcurrentHashMap<>();
 
+    @Autowired
     public PasswordResetService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
