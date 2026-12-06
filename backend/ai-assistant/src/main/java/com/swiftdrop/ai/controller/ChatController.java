@@ -23,15 +23,20 @@ public class ChatController {
     public Map<String, String> chat(@RequestBody Map<String, Object> body) {
         String message = "";
         
-        // Safe casting check
         if (body.containsKey("messages") && body.get("messages") instanceof List) {
             List<Map<String, String>> messages = (List<Map<String, String>>) body.get("messages");
             StringBuilder contextBuilder = new StringBuilder();
             int userMsgCount = 0;
 
+            // Grab the last 2 user messages, appending a period to separate them clearly
             for (int i = messages.size() - 1; i >= 0; i--) {
                 if ("user".equals(messages.get(i).get("role"))) {
-                    contextBuilder.insert(0, messages.get(i).get("content") + " ");
+                    String content = messages.get(i).get("content").trim();
+                    // Ensure it ends with a period so the AI can split sentences easily
+                    if (!content.endsWith(".") && !content.endsWith("?") && !content.endsWith("!")) {
+                        content += ".";
+                    }
+                    contextBuilder.insert(0, content + " ");
                     userMsgCount++;
                     if (userMsgCount >= 2) break;
                 }

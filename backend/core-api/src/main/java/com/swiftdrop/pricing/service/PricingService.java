@@ -1,6 +1,6 @@
 package com.swiftdrop.pricing.service;
 
-import com.swiftdrop.common.exception.NotFoundException; // Adjust package if M8 used a different one
+import com.swiftdrop.common.exception.NotFoundException;
 import com.swiftdrop.pricing.domain.PricingRule;
 import com.swiftdrop.pricing.domain.Zone;
 import com.swiftdrop.pricing.dto.QuoteRequest;
@@ -25,20 +25,32 @@ public class PricingService {
 
     public QuoteResponse calculateQuote(QuoteRequest request) {
         
-        Zone pickupZone = zoneRepository.findByDistrict(request.getPickupDistrict())
-                .orElseThrow(() -> new NotFoundException("Pickup zone not found for district: " + request.getPickupDistrict()));
+        String pickupDistrict = formatDistrictName(request.getPickupDistrict());
+        String dropoffDistrict = formatDistrictName(request.getDropoffDistrict());
 
-        Zone dropoffZone = zoneRepository.findByDistrict(request.getDropoffDistrict())
-                .orElseThrow(() -> new NotFoundException("Dropoff zone not found for district: " + request.getDropoffDistrict()));
+        Zone pickupZone = zoneRepository.findByDistrict(pickupDistrict)
+                .orElseThrow(() -> new NotFoundException("Pickup zone not found for district: " + pickupDistrict));
+
+        Zone dropoffZone = zoneRepository.findByDistrict(dropoffDistrict)
+                .orElseThrow(() -> new NotFoundException("Dropoff zone not found for district: " + dropoffDistrict));
 
         PricingRule rule = pricingRuleRepository.findByZoneId(pickupZone.getId())
                 .orElseThrow(() -> new NotFoundException("Pricing rule not found for zone: " + pickupZone.getName()));
 
-        boolean isInterZone = !pickupZone.getId().equals(dropoffZone.getId());
+        // FIX: Compare the actual district names, not the zone IDs.
+        int zonesCrossed;
+        if (pickupDistrict.equalsIgnoreCase(dropoffDistrict)) {
+            zonesCrossed = 0; // Same district -> No border crossed
+        } else {
+            zonesCrossed = calculateBordersCrossed(pickupDistrict, dropoffDistrict);
+        }
 
         PricingStrategy strategy = strategies.getOrDefault(activeStrategyName.toUpperCase(), strategies.get("STANDARD"));
 
-        var fee = strategy.calculateFee(rule, request.getSize(), request.getWeightKg(), isInterZone);
+        String sizeString = request.getSize() != null ? request.getSize().name() : "S";
+        double weight = request.getWeightKg() != null ? request.getWeightKg().doubleValue() : 0.0;
+
+        var fee = strategy.calculateFee(rule, sizeString, weight, zonesCrossed);
 
         return QuoteResponse.builder()
                 .fee(fee)
@@ -46,7 +58,39 @@ public class PricingService {
                 .dropoffZone(dropoffZone.getName())
                 .pickupZoneId(pickupZone.getId())
                 .dropoffZoneId(dropoffZone.getId())
-                .isInterZone(isInterZone)
+                .isInterZone(zonesCrossed > 0)
                 .build();
+    }
+
+    private int calculateBordersCrossed(String pickup, String dropoff) {
+        // If they are in the exact same district, return 0 immediately
+        if (pickup.equalsIgnoreCase(dropoff)) return 0;
+
+        if ((pickup.equalsIgnoreCase("Kandy") && dropoff.equalsIgnoreCase("Ratnapura")) ||
+            (pickup.equalsIgnoreCase("Ratnapura") && dropoff.equalsIgnoreCase("Kandy"))) {
+            return 2;
+        }
+        
+        if ((pickup.equalsIgnoreCase("Colombo") && dropoff.equalsIgnoreCase("Kandy")) ||
+            (pickup.equalsIgnoreCase("Kandy") && dropoff.equalsIgnoreCase("Colombo"))) {
+            return 2;
+        }
+
+        return 1;
+    }
+
+    private String formatDistrictName(String district) {
+        if (district == null || district.isBlank()) return district;
+        
+        String[] words = district.trim().toLowerCase().split(" ");
+        StringBuilder formatted = new StringBuilder();
+        for (String word : words) {
+            if (word.length() > 0) {
+                formatted.append(Character.toUpperCase(word.charAt(0)))
+                         .append(word.substring(1))
+                         .append(" ");
+            }
+        }
+        return formatted.toString().trim();
     }
 }
