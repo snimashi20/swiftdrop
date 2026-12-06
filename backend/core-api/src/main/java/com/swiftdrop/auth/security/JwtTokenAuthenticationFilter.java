@@ -1,5 +1,6 @@
 package com.swiftdrop.auth.security;
 
+import com.swiftdrop.auth.domain.Role;
 import com.swiftdrop.auth.domain.User;
 import com.swiftdrop.auth.repository.UserRepository;
 import io.jsonwebtoken.Claims;
@@ -54,7 +55,11 @@ public class JwtTokenAuthenticationFilter extends OncePerRequestFilter {
                                     new UsernamePasswordAuthenticationToken(
                                             user.getEmail(),
                                             null,
-                                            List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()))
+                                            // Role.strip first: a row stored as "ROLE_CUSTOMER"
+                                            // would otherwise become "ROLE_ROLE_CUSTOMER" and fail
+                                            // every hasRole check.
+                                            List.of(new SimpleGrantedAuthority(
+                                                    "ROLE_" + Role.strip(user.getRole())))
                                     );
                             SecurityContextHolder.getContext().setAuthentication(authentication);
                         } else {
