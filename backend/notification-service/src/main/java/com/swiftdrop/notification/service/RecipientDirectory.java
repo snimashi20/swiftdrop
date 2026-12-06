@@ -78,14 +78,7 @@ public class RecipientDirectory {
         ).stream().findFirst();
     }
 
-    /**
-     * The courier the parcel is assigned to right now, if it has been assigned.
-     *
-     * <p>Two joins, not one: {@code parcels.assigned_courier_id} is a {@code courier_profiles.id},
-     * not a user id, so the profile has to be crossed to reach the user who owns it. Joining the
-     * column straight onto {@code users.id} silently matched whichever unrelated user happened to
-     * share that number, which is how couriers came to be missing from their own notifications.
-     */
+    /** The courier the parcel is assigned to right now, if it has been assigned. */
     private Optional<NotificationRecipient> assignedCourier(Long parcelId) {
         if (parcelId == null) {
             return Optional.empty();
@@ -93,8 +86,7 @@ public class RecipientDirectory {
         return jdbc.query("""
                         SELECT u.id, u.email, u.phone_number
                           FROM parcels p
-                          JOIN courier_profiles cp ON cp.id = p.assigned_courier_id
-                          JOIN users u ON u.id = cp.user_id
+                          JOIN users u ON u.id = p.assigned_courier_id
                          WHERE p.id = ? AND u.enabled = TRUE
                         """,
                 (rs, i) -> new NotificationRecipient(rs.getLong("id"), NotificationRecipient.COURIER,

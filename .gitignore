@@ -69,7 +69,3 @@ docs/M9_STEP_BY_STEP_TODO.md
 .DS_Store
 Thumbs.db
 desktop.ini
-
-.fake
-# ---------- Personal report exports (keep out of git) ----------
-docs/report/*.docx

@@ -12,14 +12,6 @@ jobs:
   backend:
     name: Backend – build & test
     runs-on: ubuntu-latest
-    env:
-      # Maven Central rate-limits shared GitHub runner IPs and answers 429
-      # on a cold cache, failing the build before a single test runs. Retry
-      # transient transfer errors instead of giving up on the first one.
-      MAVEN_RETRY_ARGS: >-
-        -Dmaven.wagon.http.retryHandler.count=5
-        -Dmaven.wagon.http.retryHandler.requestSentEnabled=true
-        -Dmaven.wagon.httpconnectionManager.ttlSeconds=120
     steps:
       - uses: actions/checkout@v4
 
@@ -50,7 +42,7 @@ jobs:
           DOCKER_API_VERSION: "1.44"
         run: |
           cd backend/core-api
-          mvn -B clean verify --no-transfer-progress $MAVEN_RETRY_ARGS
+          mvn -B clean verify --no-transfer-progress
 
       - name: Upload core-api coverage report
         if: always() && steps.check-pom.outputs.exists == 'true'
@@ -75,7 +67,7 @@ jobs:
           DOCKER_API_VERSION: "1.44"
         run: |
           cd backend/notification-service
-          mvn -B clean verify --no-transfer-progress $MAVEN_RETRY_ARGS
+          mvn -B clean verify --no-transfer-progress
 
       - name: Upload notification-service coverage report
         if: always() && steps.check-ns-pom.outputs.exists == 'true'
