@@ -64,7 +64,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
     }
 
     @Test
-    @DisplayName("New Google user without specified role defaults to ROLE_CUSTOMER, active status, and receives JWT")
+    @DisplayName("New Google user without specified role defaults to CUSTOMER, active status, and receives JWT")
     void onAuthenticationSuccess_newUser_defaultsToCustomerAndRedirectsWithJwt() throws Exception {
         when(oAuth2User.getAttribute("email_verified")).thenReturn(true);
         when(oAuth2User.getAttribute("email")).thenReturn("newcustomer@gmail.com");
@@ -78,7 +78,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
             return u;
         });
 
-        when(jwtService.generateToken(101L, "newcustomer@gmail.com", "New Customer", "ROLE_CUSTOMER", "ACTIVE"))
+        when(jwtService.generateToken(101L, "newcustomer@gmail.com", "New Customer", "CUSTOMER", "ACTIVE"))
                 .thenReturn("mocked.jwt.token");
 
         successHandler.onAuthenticationSuccess(request, response, authentication);
@@ -89,7 +89,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
 
         assertEquals("newcustomer@gmail.com", savedUser.getEmail());
         assertEquals("New Customer", savedUser.getFullName());
-        assertEquals("ROLE_CUSTOMER", savedUser.getRole());
+        assertEquals("CUSTOMER", savedUser.getRole());
         assertEquals("ACTIVE", savedUser.getStatus());
         assertEquals("GOOGLE", savedUser.getProvider());
         assertEquals("google-sub-1001", savedUser.getProviderId());
@@ -123,7 +123,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
         User savedUser = userCaptor.getValue();
 
         assertEquals("newcourier@gmail.com", savedUser.getEmail());
-        assertEquals("ROLE_COURIER", savedUser.getRole());
+        assertEquals("COURIER", savedUser.getRole());
         assertEquals("PENDING_APPROVAL", savedUser.getStatus());
         assertFalse(savedUser.isEnabled());
 
@@ -158,7 +158,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
         User savedUser = userCaptor.getValue();
 
         assertEquals("newmerchant@gmail.com", savedUser.getEmail());
-        assertEquals("ROLE_MERCHANT", savedUser.getRole());
+        assertEquals("MERCHANT", savedUser.getRole());
         assertEquals("PENDING_APPROVAL", savedUser.getStatus());
         assertFalse(savedUser.isEnabled());
 
@@ -178,7 +178,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
     }
 
     @Test
-    @DisplayName("Disallowed role request (e.g. ADMIN) safely falls back to ROLE_CUSTOMER")
+    @DisplayName("Disallowed role request (e.g. ADMIN) safely falls back to CUSTOMER")
     void onAuthenticationSuccess_disallowedRoleRequested_defaultsToCustomer() throws Exception {
         when(oAuth2User.getAttribute("email_verified")).thenReturn(true);
         when(oAuth2User.getAttribute("email")).thenReturn("sneakyadmin@gmail.com");
@@ -193,7 +193,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
             return u;
         });
 
-        when(jwtService.generateToken(104L, "sneakyadmin@gmail.com", "Sneaky Admin", "ROLE_CUSTOMER", "ACTIVE"))
+        when(jwtService.generateToken(104L, "sneakyadmin@gmail.com", "Sneaky Admin", "CUSTOMER", "ACTIVE"))
                 .thenReturn("mocked.jwt.token");
 
         successHandler.onAuthenticationSuccess(request, response, authentication);
@@ -202,7 +202,7 @@ class OAuth2AuthenticationSuccessHandlerTest {
         verify(userRepository).save(userCaptor.capture());
         User savedUser = userCaptor.getValue();
 
-        assertEquals("ROLE_CUSTOMER", savedUser.getRole());
+        assertEquals("CUSTOMER", savedUser.getRole());
         assertEquals("ACTIVE", savedUser.getStatus());
         assertTrue(savedUser.isEnabled());
 

@@ -95,17 +95,24 @@ public class RecipientDirectory {
         ).stream().findFirst();
     }
 
-    /** Every active dispatcher and admin. Small by nature: these are staff accounts, not customers. */
+    /**
+     * Every active dispatcher and admin. Small by nature: these are staff accounts, not customers.
+     *
+     * <p>The role is compared with the {@code ROLE_} prefix stripped: the column is meant to hold the
+     * bare name, but core-api's Google sign-in and its demo seeder wrote the prefixed form for a
+     * while, and a plain {@code role IN ('DISPATCHER', 'ADMIN')} silently matched none of those rows -
+     * which is how staff came to be missing from the bookings and failures they are meant to act on.
+     */
     private List<NotificationRecipient> staff() {
         return jdbc.query("""
-                        SELECT id, role, email, phone_number
+                        SELECT id, REPLACE(UPPER(role), 'ROLE_', '') AS bare_role, email, phone_number
                           FROM users
-                         WHERE role IN ('DISPATCHER', 'ADMIN')
+                         WHERE REPLACE(UPPER(role), 'ROLE_', '') IN ('DISPATCHER', 'ADMIN')
                            AND enabled = TRUE
                            AND status = 'ACTIVE'
                          ORDER BY id
                         """,
-                (rs, i) -> new NotificationRecipient(rs.getLong("id"), rs.getString("role"),
+                (rs, i) -> new NotificationRecipient(rs.getLong("id"), rs.getString("bare_role"),
                         rs.getString("email"), rs.getString("phone_number")));
     }
 }

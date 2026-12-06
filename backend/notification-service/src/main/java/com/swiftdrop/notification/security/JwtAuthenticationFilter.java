@@ -16,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Turns the Bearer token core-api issued into an {@link AuthenticatedUser} principal.
@@ -60,12 +61,30 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void authenticate(UserDirectory.Account account) {
-        AuthenticatedUser principal = new AuthenticatedUser(account.id(), account.email(), account.role());
+        String role = bareRole(account.role());
+        AuthenticatedUser principal = new AuthenticatedUser(account.id(), account.email(), role);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(
                         principal,
                         null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + account.role())))
+                        List.of(new SimpleGrantedAuthority("ROLE_" + role)))
         );
+    }
+
+    /**
+     * The role without its {@code ROLE_} prefix.
+     *
+     * <p>{@code users.role} is meant to hold the bare name, but core-api's Google sign-in wrote the
+     * prefixed form for a while. Prepending {@code ROLE_} to such a value yields the authority
+     * {@code ROLE_ROLE_ADMIN}, which matches no {@code hasAnyRole} check, so an admin who signed in
+     * with Google would be refused the admin notification log. Stripping first makes both spellings
+     * authenticate the same.
+     */
+    private static String bareRole(String role) {
+        if (role == null) {
+            return null;
+        }
+        String clean = role.trim().toUpperCase(Locale.ROOT);
+        return clean.startsWith("ROLE_") ? clean.substring("ROLE_".length()) : clean;
     }
 }
