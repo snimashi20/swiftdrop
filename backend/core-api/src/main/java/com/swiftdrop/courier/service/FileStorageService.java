@@ -50,7 +50,7 @@ public class FileStorageService {
             return null;
         }
         String filename = validateAndSave(file, this.rootLocation);
-        return "/uploads/proofs/" + filename;
+        return "/api/v1/courier/proofs/" + filename;
     }
 
     /**
@@ -97,6 +97,29 @@ public class FileStorageService {
             return resource;
         } catch (MalformedURLException e) {
             throw new NotFoundException("Document not found");
+        }
+    }
+
+        /**
+     * Loads a stored delivery proof image safely with path-traversal protection.
+     */
+    public Resource loadProof(String filename) {
+        if (filename == null || !filename.matches("^[a-zA-Z0-9._-]+$")) {
+            throw new BadRequestException("Invalid proof filename");
+        }
+        Path baseDir = this.rootLocation.normalize().toAbsolutePath();
+        Path filePath = baseDir.resolve(filename).normalize().toAbsolutePath();
+        if (!filePath.startsWith(baseDir) || !Files.exists(filePath)) {
+            throw new NotFoundException("Delivery proof photo not found");
+        }
+        try {
+            Resource resource = new UrlResource(filePath.toUri());
+            if (!resource.exists() || !resource.isReadable()) {
+                throw new NotFoundException("Delivery proof photo not readable");
+            }
+            return resource;
+        } catch (MalformedURLException e) {
+            throw new NotFoundException("Delivery proof photo not found");
         }
     }
 

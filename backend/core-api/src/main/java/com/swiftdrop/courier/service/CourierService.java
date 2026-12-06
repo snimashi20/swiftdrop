@@ -136,6 +136,9 @@ public class CourierService {
     private CourierDeliveryResponse mapToResponse(Parcel parcel, ParcelStatus effectiveStatus) {
         String photoUrl = deliveryProofRepository.findByParcelId(parcel.getId())
                 .map(DeliveryProof::getPhotoPath)
+                .map(path -> path != null && path.startsWith("/uploads/proofs/")
+                        ? "/api/v1/courier/proofs/" + path.substring("/uploads/proofs/".length())
+                        : path)
                 .orElse(null);
 
         String fullAddress = "";

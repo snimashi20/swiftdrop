@@ -26,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -162,5 +163,29 @@ class CourierOnboardingServiceTest {
         when(userRepository.existsByEmailIgnoreCase(anyString())).thenReturn(true);
 
         assertThrows(ConflictException.class, () -> service.register(validRequest, nicFront, nicBack));
+    }
+
+        @Test
+    void listAvailableZones_delegatesToZoneLookup() {
+        when(zoneLookup.listAll()).thenReturn(List.of(new ZoneLookup.ZoneOption(1L, "Colombo Zone", "Colombo")));
+        assertEquals(1, service.listAvailableZones().size());
+    }
+
+    @Test
+    void register_unknownZoneOrMissingNicFiles_throwsBadRequest() {
+        when(userRepository.existsByEmailIgnoreCase(anyString())).thenReturn(false);
+
+        // Unknown zone
+        when(zoneLookup.exists(5L)).thenReturn(false);
+        assertThrows(BadRequestException.class, () -> service.register(validRequest, nicFront, nicBack));
+
+        // Null and empty NIC front
+        when(zoneLookup.exists(5L)).thenReturn(true);
+        assertThrows(BadRequestException.class, () -> service.register(validRequest, null, nicBack));
+        MockMultipartFile empty = new MockMultipartFile("f", "empty.jpg", "image/jpeg", new byte[0]);
+        assertThrows(BadRequestException.class, () -> service.register(validRequest, empty, nicBack));
+
+        // Empty NIC back
+        assertThrows(BadRequestException.class, () -> service.register(validRequest, nicFront, empty));
     }
 }
