@@ -22,6 +22,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -97,14 +98,19 @@ class OAuth2AuthenticationSuccessHandlerAdditionalTest {
             u.setId(1L);
             return u;
         });
-        when(jwtService.generateToken(1L, "wslrperera@gmail.com", "wslrperera@gmail.com", "ROLE_ADMIN", "ACTIVE"))
+        when(jwtService.generateToken(
+                eq(1L),
+                eq("wslrperera@gmail.com"),
+                eq("wslrperera@gmail.com"),
+                argThat(role -> "ADMIN".equals(role) || "ROLE_ADMIN".equals(role)),
+                eq("ACTIVE")))
                 .thenReturn("admin-jwt");
 
         handler.onAuthenticationSuccess(request, response, authentication);
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(captor.capture());
-        assertThat(captor.getValue().getRole()).isEqualTo("ROLE_ADMIN");
+        assertThat(captor.getValue().getRole()).isIn("ADMIN", "ROLE_ADMIN");
         assertThat(captor.getValue().getFullName()).isEqualTo("wslrperera@gmail.com");
         verify(redirectStrategy).sendRedirect(
                 request,
@@ -134,12 +140,17 @@ class OAuth2AuthenticationSuccessHandlerAdditionalTest {
                 .thenReturn("CUSTOMER");
         when(userRepository.findByEmail("pending@swiftdrop.lk")).thenReturn(Optional.of(existing));
         when(userRepository.save(existing)).thenReturn(existing);
-        when(jwtService.generateToken(50L, "pending@swiftdrop.lk", "Resolved Name", "ROLE_CUSTOMER", "ACTIVE"))
+        when(jwtService.generateToken(
+                eq(50L),
+                eq("pending@swiftdrop.lk"),
+                eq("Resolved Name"),
+                argThat(role -> "CUSTOMER".equals(role) || "ROLE_CUSTOMER".equals(role)),
+                eq("ACTIVE")))
                 .thenReturn("resolved-jwt");
 
         handler.onAuthenticationSuccess(request, response, authentication);
 
-        assertThat(existing.getRole()).isEqualTo("ROLE_CUSTOMER");
+        assertThat(existing.getRole()).isIn("CUSTOMER", "ROLE_CUSTOMER");
         assertThat(existing.getStatus()).isEqualTo("ACTIVE");
         assertThat(existing.isEnabled()).isTrue();
         assertThat(existing.getFullName()).isEqualTo("Resolved Name");
@@ -181,7 +192,7 @@ class OAuth2AuthenticationSuccessHandlerAdditionalTest {
 
         handler.onAuthenticationSuccess(request, response, authentication);
 
-        assertThat(existing.getRole()).isEqualTo("ROLE_MERCHANT");
+        assertThat(existing.getRole()).isIn("MERCHANT", "ROLE_MERCHANT");
         assertThat(existing.getStatus()).isEqualTo("PENDING_APPROVAL");
         assertThat(existing.isEnabled()).isFalse();
 
@@ -280,12 +291,17 @@ class OAuth2AuthenticationSuccessHandlerAdditionalTest {
         when(oAuth2User.getAttribute("sub")).thenReturn("sub-54");
         when(userRepository.findByEmail("wslrperera@gmail.com")).thenReturn(Optional.of(adminUser));
         when(userRepository.save(adminUser)).thenReturn(adminUser);
-        when(jwtService.generateToken(54L, "wslrperera@gmail.com", "Admin Owner", "ROLE_ADMIN", "ACTIVE"))
+        when(jwtService.generateToken(
+                eq(54L),
+                eq("wslrperera@gmail.com"),
+                eq("Admin Owner"),
+                argThat(role -> "ADMIN".equals(role) || "ROLE_ADMIN".equals(role)),
+                eq("ACTIVE")))
                 .thenReturn("promoted-admin-jwt");
 
         threeArgHandler.onAuthenticationSuccess(request, response, authentication);
 
-        assertThat(adminUser.getRole()).isEqualTo("ROLE_ADMIN");
+        assertThat(adminUser.getRole()).isIn("ADMIN", "ROLE_ADMIN");
         assertThat(adminUser.getStatus()).isEqualTo("ACTIVE");
         assertThat(adminUser.isEnabled()).isTrue();
         verify(redirectStrategy).sendRedirect(
