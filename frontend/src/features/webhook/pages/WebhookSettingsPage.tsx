@@ -15,11 +15,19 @@ export const WebhookSettingsPage: React.FC = () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [ep, del] = await Promise.all([
-        webhookApi.getEndpoint(),
-        webhookApi.getDeliveries()
-      ]);
-      setEndpoint(ep);
+      try {
+        const ep = await webhookApi.getEndpoint();
+        setEndpoint(ep);
+      } catch (err: any) {
+        if (err?.response?.status === 404) {
+          // Fresh merchant with no endpoint configured yet
+          setEndpoint(null);
+        } else {
+          throw err;
+        }
+      }
+
+      const del = await webhookApi.getDeliveries();
       setDeliveries(del?.content || []);
     } catch (err: any) {
       console.error('Failed to load webhook configuration', err);
