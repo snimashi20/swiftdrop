@@ -24,4 +24,11 @@ public class Zone {
     @Builder.Default
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
+
+    // Added for Haversine-based border counting
+    @Column
+    private Double latitude;
+
+    @Column
+    private Double longitude;
 }

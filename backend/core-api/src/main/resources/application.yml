@@ -90,3 +90,19 @@ management:
     web:
       exposure:
         include: health, info, metrics
+
+# Border distance thresholds for Haversine-based inter-zone surcharge calculation.
+# Distances are in kilometres between the district capitals seeded in the database.
+pricing:
+  borders:
+    thresholds:
+      - max-km: 50
+        borders: 1
+      - max-km: 150
+        borders: 2
+      - max-km: 300
+        borders: 3
+      - max-km: 500
+        borders: 4
+      - max-km: 10000
+        borders: 5
