@@ -342,6 +342,25 @@ class MerchantControllerMockMvcTest {
         assertEquals(Sort.Direction.ASC, pageable.getValue().getSort().getOrderFor("id").getDirection());
     }
 
+    @Test
+    @WithMockUser(username = "merchant@example.lk", roles = "MERCHANT")
+    void dashboardOrders_blankSearchIsNormalizedAndInvalidSizeIsRejected() throws Exception {
+        Merchant merchant = Merchant.builder().id(41L).build();
+        when(currentMerchantProvider.getCurrentMerchant(any())).thenReturn(merchant);
+        when(merchantOrderService.listDashboard(eq(41L), eq(null), eq(null), any()))
+                .thenReturn(new PageImpl<>(java.util.List.of(), PageRequest.of(0, 20), 0));
+
+        mockMvc.perform(get("/api/v1/merchants/me/orders").param("search", "  "))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        Mockito.verify(merchantOrderService).listDashboard(eq(41L), eq(null), eq(null), pageable.capture());
+        assertEquals(Sort.Direction.DESC, pageable.getValue().getSort().getOrderFor("createdAt").getDirection());
+
+        mockMvc.perform(get("/api/v1/merchants/me/orders?size=101"))
+                .andExpect(status().isBadRequest());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"CUSTOMER", "COURIER", "DISPATCHER", "ADMIN"})
     void dashboardOrders_areMerchantOnly(String role) throws Exception {
