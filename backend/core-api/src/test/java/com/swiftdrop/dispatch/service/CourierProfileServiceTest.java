@@ -76,6 +76,40 @@ class CourierProfileServiceTest {
     }
 
     @Test
+    void create_usesExplicitActiveValue_whenRequestProvidesOne() {
+        User user = new User();
+        user.setRole("COURIER");
+        when(userRepository.findById(10L)).thenReturn(Optional.of(user));
+        when(zoneLookup.exists(3L)).thenReturn(true);
+        when(repository.existsByUserId(10L)).thenReturn(false);
+        when(repository.save(any(CourierProfile.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(mapper.toResponse(any(CourierProfile.class))).thenReturn(response());
+
+        service.create(new CourierProfileCreateRequest(10L, VehicleType.CAR, 3L, true));
+
+        ArgumentCaptor<CourierProfile> captor = ArgumentCaptor.forClass(CourierProfile.class);
+        verify(repository).save(captor.capture());
+        assertTrue(captor.getValue().isActive());
+    }
+
+    @Test
+    void create_keepsProfileInactive_whenRequestExplicitlyDisablesIt() {
+        User user = new User();
+        user.setRole("COURIER");
+        when(userRepository.findById(10L)).thenReturn(Optional.of(user));
+        when(zoneLookup.exists(3L)).thenReturn(true);
+        when(repository.existsByUserId(10L)).thenReturn(false);
+        when(repository.save(any(CourierProfile.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(mapper.toResponse(any(CourierProfile.class))).thenReturn(response());
+
+        service.create(new CourierProfileCreateRequest(10L, VehicleType.CAR, 3L, false));
+
+        ArgumentCaptor<CourierProfile> captor = ArgumentCaptor.forClass(CourierProfile.class);
+        verify(repository).save(captor.capture());
+        assertFalse(captor.getValue().isActive());
+    }
+
+    @Test
     void create_throwsNotFound_whenUserMissing() {
         when(userRepository.findById(10L)).thenReturn(Optional.empty());
 
@@ -121,6 +155,15 @@ class CourierProfileServiceTest {
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> service.get(99L));
+    }
+
+    @Test
+    void get_returnsMappedProfile_whenPresent() {
+        CourierProfile existing = profile();
+        when(repository.findById(1L)).thenReturn(Optional.of(existing));
+        when(mapper.toResponse(existing)).thenReturn(response());
+
+        assertEquals(response(), service.get(1L));
     }
 
     @Test
@@ -183,6 +226,26 @@ class CourierProfileServiceTest {
         service.list(3L, true, pageable);
 
         verify(repository).findByZoneIdAndActive(3L, true, pageable);
+    }
+
+    @Test
+    void list_filtersByZoneOnly() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(repository.findByZoneId(3L, pageable)).thenReturn(Page.empty());
+
+        service.list(3L, null, pageable);
+
+        verify(repository).findByZoneId(3L, pageable);
+    }
+
+    @Test
+    void list_filtersByActiveOnly() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(repository.findByActive(false, pageable)).thenReturn(Page.empty());
+
+        service.list(null, false, pageable);
+
+        verify(repository).findByActive(false, pageable);
     }
 
     @Test
