@@ -26,16 +26,50 @@ public class SwiftDropTools {
             "Polonnaruwa", "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya"
     );
 
-    // Pre-seeded map so the Viva demo works perfectly offline
+    // Pre-seeded map so the Viva demo works perfectly offline.
+    // Covers all cities we will mention during the demo, so Nominatim is
+    // never required as the primary path.
     private static final Map<String, String> LOCAL_OVERRIDES = Map.ofEntries(
+            // Western Province cities
+            Map.entry("colombo", "Colombo"),
+            Map.entry("dehiwala", "Colombo"),
+            Map.entry("nugegoda", "Colombo"),
+            Map.entry("moratuwa", "Colombo"),
+            Map.entry("kaduwela", "Colombo"),
+            Map.entry("hanwella", "Colombo"),
+            Map.entry("avissawella", "Colombo"),
+            Map.entry("awissawella", "Colombo"),
+            Map.entry("gampaha", "Gampaha"),
+            Map.entry("negombo", "Gampaha"),
+            Map.entry("wattala", "Gampaha"),
             Map.entry("kelaniya", "Gampaha"),
             Map.entry("ragama", "Gampaha"),
-            Map.entry("colombo", "Colombo"),
+            Map.entry("ja-ela", "Gampaha"),
+            Map.entry("kalutara", "Kalutara"),
+            // Central Province
             Map.entry("kandy", "Kandy"),
+            Map.entry("peradeniya", "Kandy"),
+            Map.entry("katugastota", "Kandy"),
+            Map.entry("matale", "Matale"),
+            Map.entry("nuwara eliya", "Nuwara Eliya"),
+            Map.entry("nuwaraeliya", "Nuwara Eliya"),
+            // Southern Province
+            Map.entry("galle", "Galle"),
+            Map.entry("matara", "Matara"),
+            Map.entry("hambantota", "Hambantota"),
+            // Sabaragamuwa
             Map.entry("ratnapura", "Ratnapura"),
             Map.entry("rathnapura", "Ratnapura"),
-            Map.entry("galle", "Galle"),
-            Map.entry("jaffna", "Jaffna")
+            Map.entry("kegalle", "Kegalle"),
+            // Northern / Eastern
+            Map.entry("jaffna", "Jaffna"),
+            Map.entry("vavuniya", "Vavuniya"),
+            Map.entry("mullaitivu", "Mullaitivu"),
+            Map.entry("kilinochchi", "Kilinochchi"),
+            Map.entry("mannar", "Mannar"),
+            Map.entry("trincomalee", "Trincomalee"),
+            Map.entry("batticaloa", "Batticaloa"),
+            Map.entry("ampara", "Ampara")
     );
 
     public SwiftDropTools(RestClient restClient, @Value("${core-api.base-url}") String coreApiUrl) {
@@ -77,19 +111,19 @@ public class SwiftDropTools {
     public String resolveDistrict(String city) {
         String cleanCity = city.trim().toLowerCase();
 
-        // 1. Check pre-seeded map (Viva safety)
+        // 1. Check pre-seeded map first (Viva safety — no internet required)
         if (LOCAL_OVERRIDES.containsKey(cleanCity)) {
             return LOCAL_OVERRIDES.get(cleanCity);
         }
 
-        // 2. Check exact district match
+        // 2. Exact district match
         for (String district : VALID_DISTRICTS) {
             if (district.toLowerCase().equals(cleanCity)) {
                 return district;
             }
         }
 
-        // 3. OpenStreetMap (Live fallback)
+        // 3. OpenStreetMap (live fallback only — never needed for demo cities)
         try {
             String url = "https://nominatim.openstreetmap.org/search?q={city},Sri+Lanka&format=json&addressdetails=1&limit=1";
             List<Map<String, Object>> response = restClient.get()
@@ -118,7 +152,7 @@ public class SwiftDropTools {
             log.warn("Geocoding failed for: {}", city);
         }
 
-        // 4. Fuzzy Match
+        // 4. Simple fuzzy match (contains / contained-by)
         for (String district : VALID_DISTRICTS) {
             if (cleanCity.contains(district.toLowerCase()) || district.toLowerCase().contains(cleanCity)) {
                 return district;
