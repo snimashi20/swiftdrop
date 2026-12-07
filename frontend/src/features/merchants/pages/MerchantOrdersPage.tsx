@@ -6,7 +6,7 @@ import { shipmentPath } from "../../tracking/paths";
 import { fetchDashboardOrders } from "../api";
 import type { MerchantOrder, Page, ParcelStatus } from "../types";
 
-const statuses: (ParcelStatus | "ALL")[] = ["ALL", "CREATED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED", "CANCELLED"];
+const statuses: (ParcelStatus | "ALL")[] = ["ALL", "CREATED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED"];
 const labelStatus = (status: string) => status.replace(/_/g, " ");
 const statusStyle: Record<ParcelStatus, string> = {
   CREATED: "bg-ink/5 text-ink/65", PICKED_UP: "bg-mint text-ink", IN_TRANSIT: "bg-mint text-ink",

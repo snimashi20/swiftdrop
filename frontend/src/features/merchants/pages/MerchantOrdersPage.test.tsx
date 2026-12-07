@@ -69,12 +69,11 @@ describe("MerchantOrdersPage", () => {
     await waitFor(() => expect(fetchDashboardOrders).toHaveBeenLastCalledWith(undefined, 0, "SHOP-44", "ASC"));
   });
 
-  it("allows filtering cancelled merchant orders", async () => {
+  it("omits failed and cancelled status filters", async () => {
     render(<MemoryRouter><MerchantOrdersPage /></MemoryRouter>);
     await screen.findByRole("link", { name: "SD-TEST-1001" });
-    await userEvent.setup().click(screen.getByRole("button", { name: "CANCELLED" }));
-
-    await waitFor(() => expect(fetchDashboardOrders).toHaveBeenLastCalledWith("CANCELLED", 0, undefined, "DESC"));
+    expect(screen.queryByRole("button", { name: "FAILED" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "CANCELLED" })).not.toBeInTheDocument();
   });
 
   it("shows errors from the dashboard API", async () => {
