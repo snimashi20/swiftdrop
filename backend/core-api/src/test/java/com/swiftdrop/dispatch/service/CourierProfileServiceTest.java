@@ -160,10 +160,11 @@ class CourierProfileServiceTest {
     @Test
     void get_returnsMappedProfile_whenPresent() {
         CourierProfile existing = profile();
+        CourierProfileResponse expected = response();
         when(repository.findById(1L)).thenReturn(Optional.of(existing));
-        when(mapper.toResponse(existing)).thenReturn(response());
+        when(mapper.toResponse(existing)).thenReturn(expected);
 
-        assertEquals(response(), service.get(1L));
+        assertEquals(expected, service.get(1L));
     }
 
     @Test
