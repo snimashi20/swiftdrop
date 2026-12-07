@@ -27,35 +27,30 @@ public class PricingService {
     private String activeStrategyName;
 
     public QuoteResponse calculateQuote(QuoteRequest request) {
-        // 1. Validate
-        String sizeString = request.getSize() != null ? request.getSize().name() : "";
-        if (!sizeString.matches("(?i)[SML]")) {
-            throw new IllegalArgumentException("Unknown size: " + sizeString + ". Must be S, M, or L.");
+        if (request.getSize() == null) {
+            throw new IllegalArgumentException("Size is required");
         }
         double weight = request.getWeightKg() != null ? request.getWeightKg().doubleValue() : 0.0;
         if (weight <= 0) {
             throw new IllegalArgumentException("Weight must be greater than zero.");
         }
 
-        // 2. Fetch zones
         String pickupDistrict = formatDistrictName(request.getPickupDistrict());
         String dropoffDistrict = formatDistrictName(request.getDropoffDistrict());
 
         Zone pickupZone = zoneRepository.findByDistrict(pickupDistrict)
                 .orElseThrow(() -> new NotFoundException("Pickup zone not found for district: " + pickupDistrict));
-
         Zone dropoffZone = zoneRepository.findByDistrict(dropoffDistrict)
                 .orElseThrow(() -> new NotFoundException("Dropoff zone not found for district: " + dropoffDistrict));
 
         PricingRule rule = pricingRuleRepository.findByZoneId(pickupZone.getId())
                 .orElseThrow(() -> new NotFoundException("Pricing rule not found for zone: " + pickupZone.getName()));
 
-        // 3. Border count via Haversine
         int zonesCrossed = calculateBordersCrossed(pickupZone, dropoffZone);
 
-        // 4. Calculate
-        PricingStrategy strategy = strategies.getOrDefault(activeStrategyName.toUpperCase(), strategies.get("STANDARD"));
-        var fee = strategy.calculateFee(rule, sizeString.toUpperCase(), weight, zonesCrossed);
+        PricingStrategy strategy = strategies.getOrDefault(
+                activeStrategyName.toUpperCase(), strategies.get("STANDARD"));
+        var fee = strategy.calculateFee(rule, request.getSize(), weight, zonesCrossed);
 
         return QuoteResponse.builder()
                 .fee(fee)
@@ -67,23 +62,14 @@ public class PricingService {
                 .build();
     }
 
-    /**
-     * Computes border count from geodesic distance between district capitals.
-     * Same district → 0. Otherwise, bucket distance via configurable thresholds.
-     */
     private int calculateBordersCrossed(Zone pickup, Zone dropoff) {
-        if (pickup.getId().equals(dropoff.getId())) {
-            return 0;
-        }
-        // If coordinates missing (shouldn't happen after migration), fall back to 1
+        if (pickup.getId().equals(dropoff.getId())) return 0;
         if (pickup.getLatitude() == null || pickup.getLongitude() == null
                 || dropoff.getLatitude() == null || dropoff.getLongitude() == null) {
             return 1;
         }
-
         double km = haversineKm(pickup.getLatitude(), pickup.getLongitude(),
                                 dropoff.getLatitude(), dropoff.getLongitude());
-
         for (BorderDistanceConfig.Threshold t : borderConfig.getThresholds()) {
             if (km <= t.getMaxKm()) {
                 return Math.max(1, t.getBorders());
@@ -92,7 +78,6 @@ public class PricingService {
         return 1;
     }
 
-    /** Great-circle distance in km */
     private double haversineKm(double lat1, double lon1, double lat2, double lon2) {
         final double R = 6371.0;
         double dLat = Math.toRadians(lat2 - lat1);
