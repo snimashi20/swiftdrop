@@ -26,6 +26,18 @@ public class SwiftDropTools {
             "Polonnaruwa", "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya"
     );
 
+    // Pre-seeded map so the Viva demo works perfectly offline
+    private static final Map<String, String> LOCAL_OVERRIDES = Map.ofEntries(
+            Map.entry("kelaniya", "Gampaha"),
+            Map.entry("ragama", "Gampaha"),
+            Map.entry("colombo", "Colombo"),
+            Map.entry("kandy", "Kandy"),
+            Map.entry("ratnapura", "Ratnapura"),
+            Map.entry("rathnapura", "Ratnapura"),
+            Map.entry("galle", "Galle"),
+            Map.entry("jaffna", "Jaffna")
+    );
+
     public SwiftDropTools(RestClient restClient, @Value("${core-api.base-url}") String coreApiUrl) {
         this.restClient = restClient;
         this.coreApiUrl = coreApiUrl;
@@ -65,17 +77,21 @@ public class SwiftDropTools {
     public String resolveDistrict(String city) {
         String cleanCity = city.trim().toLowerCase();
 
-        // Layer 1: Exact District Match
+        // 1. Check pre-seeded map (Viva safety)
+        if (LOCAL_OVERRIDES.containsKey(cleanCity)) {
+            return LOCAL_OVERRIDES.get(cleanCity);
+        }
+
+        // 2. Check exact district match
         for (String district : VALID_DISTRICTS) {
             if (district.toLowerCase().equals(cleanCity)) {
                 return district;
             }
         }
 
-        // Layer 2: Ask OpenStreetMap Nominatim
+        // 3. OpenStreetMap (Live fallback)
         try {
             String url = "https://nominatim.openstreetmap.org/search?q={city},Sri+Lanka&format=json&addressdetails=1&limit=1";
-            
             List<Map<String, Object>> response = restClient.get()
                     .uri(url, city)
                     .header("User-Agent", "SwiftDrop-App-Demo")
@@ -91,34 +107,21 @@ public class SwiftDropTools {
                     } else if (address.containsKey("county")) {
                         rawDistrict = address.get("county").toString().replace(" District", "").trim();
                     }
-
                     if (rawDistrict != null) {
                         for (String valid : VALID_DISTRICTS) {
-                            if (valid.equalsIgnoreCase(rawDistrict)) {
-                                return valid;
-                            }
+                            if (valid.equalsIgnoreCase(rawDistrict)) return valid;
                         }
                     }
                 }
             }
         } catch (Exception e) {
-            log.warn("Geocoding failed for: {}. Falling back to fuzzy match.", city);
+            log.warn("Geocoding failed for: {}", city);
         }
 
-        // Layer 3: Fuzzy Match (Handles typos like "nuwaraeliya", "awissawella", "colomboo")
+        // 4. Fuzzy Match
         for (String district : VALID_DISTRICTS) {
-            String distLower = district.toLowerCase();
-            
-            // Check if one string contains the other (handles missing spaces)
-            if (cleanCity.contains(distLower) || distLower.contains(cleanCity)) {
+            if (cleanCity.contains(district.toLowerCase()) || district.toLowerCase().contains(cleanCity)) {
                 return district;
-            }
-
-            // Check if first 4 letters match (handles slight typos like "Awissawella" -> "Avissawella")
-            if (cleanCity.length() >= 4 && distLower.length() >= 4) {
-                if (cleanCity.substring(0, 4).equals(distLower.substring(0, 4))) {
-                    return district;
-                }
             }
         }
 

@@ -11,24 +11,25 @@ public class StandardPricingStrategy implements PricingStrategy {
 
     @Override
     public BigDecimal calculateFee(PricingRule rule, String size, double weightKg, int zonesCrossed) {
-        // 1. Calculate the size multiplier (S=1.0, M=1.5, L=2.0)
-        BigDecimal sizeMultiplier = BigDecimal.ONE;
+        if (weightKg < 0) {
+            throw new IllegalArgumentException("Weight cannot be negative");
+        }
+        
+        // Determine size multiplier
+        BigDecimal sizeFactor = BigDecimal.ONE;
         if ("M".equalsIgnoreCase(size)) {
-            sizeMultiplier = rule.getSizeFactorM();
+            sizeFactor = rule.getSizeFactorM();
         } else if ("L".equalsIgnoreCase(size)) {
-            sizeMultiplier = rule.getSizeFactorL();
+            sizeFactor = rule.getSizeFactorL();
         }
 
-        // 2. Multiply the BASE FEE by the size multiplier
-        BigDecimal baseFee = rule.getBaseFee().multiply(sizeMultiplier);
+        // Original formula: (base + weight * perKg) * sizeFactor
+        BigDecimal basePlusWeight = rule.getBaseFee().add(rule.getPerKgFee().multiply(BigDecimal.valueOf(weightKg)));
+        BigDecimal subtotal = basePlusWeight.multiply(sizeFactor);
         
-        // 3. Calculate the weight fee
-        BigDecimal weightFee = rule.getPerKgFee().multiply(BigDecimal.valueOf(weightKg));
-        
-        // 4. Calculate the inter-zone surcharge (multiplied by the number of borders crossed)
+        // Add border surcharge
         BigDecimal surcharge = rule.getInterZoneSurcharge().multiply(BigDecimal.valueOf(zonesCrossed));
         
-        // 5. Add them all together and format to 2 decimal places
-        return baseFee.add(weightFee).add(surcharge).setScale(2, RoundingMode.HALF_UP);
+        return subtotal.add(surcharge).setScale(2, RoundingMode.HALF_UP);
     }
 }
