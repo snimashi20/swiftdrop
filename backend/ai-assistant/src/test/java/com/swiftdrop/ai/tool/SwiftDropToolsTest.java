@@ -53,7 +53,8 @@ class SwiftDropToolsTest {
 
     @Test
     void resolveDistrict_exactDistrictName_returnsSameDistrict() {
-        // Falls through to the exact-district loop when not in LOCAL_OVERRIDES
+        // Both are covered by LOCAL_OVERRIDES (Badulla via district-name loop, Ampara via override),
+        // proving the fallback chain reaches the right district without Nominatim.
         assertEquals("Badulla", tools.resolveDistrict("Badulla"));
         assertEquals("Ampara", tools.resolveDistrict("ampara"));
     }
