@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CourierCard from './CourierCard';
 import DeliveryEstimate from './DeliveryEstimate';
 import ShipmentInfoBar from './ShipmentInfoBar';
 import StatusTimeline from './StatusTimeline';
@@ -6,16 +7,30 @@ import TrackingMap from './TrackingMap';
 import { TRACKING_NUMBER_REGEX } from '../statusMeta';
 import { useEta } from '../useEta';
 import { useLiveTracking } from '../useLiveTracking';
+import { useOwnerCourier } from '../useOwnerCourier';
 
 /**
  * Everything below the page title for one parcel: details bar, then estimate and progress on the
  * left with the live map beside them.
  * Shared by the public tracking page and the customer parcel detail page.
  */
-export default function LiveParcelView({ trackingNumber }: { trackingNumber: string }) {
+export default function LiveParcelView({
+  trackingNumber,
+  ownerView = false,
+}: {
+  trackingNumber: string;
+  /** True only on the logged-in customer page: adds the full plate and the Call button. */
+  ownerView?: boolean;
+}) {
   const valid = TRACKING_NUMBER_REGEX.test(trackingNumber);
   const { data, loading, error, live } = useLiveTracking(valid ? trackingNumber : '');
   const eta = useEta(valid ? trackingNumber : '', data?.status);
+  const ownerCourier = useOwnerCourier(
+    valid ? trackingNumber : '',
+    ownerView,
+    data?.status,
+    data?.courier?.displayName,
+  );
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
@@ -57,6 +72,7 @@ export default function LiveParcelView({ trackingNumber }: { trackingNumber: str
               as the left side so both columns end together. */}
           <div className="grid gap-4 lg:grid-cols-[minmax(19rem,25rem)_minmax(0,1fr)] lg:items-stretch">
             <div className="flex flex-col gap-4">
+              <CourierCard status={data.status} courier={data.courier} owner={ownerView ? ownerCourier : null} />
               {eta && <DeliveryEstimate eta={eta} compact />}
               <section aria-label="Shipment progress" className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-6">
                 <h2 className="mb-4 font-display text-xl font-bold text-ink">Shipment progress</h2>
