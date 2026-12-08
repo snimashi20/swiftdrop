@@ -57,6 +57,15 @@ public class CourierProfile {
     @Column(name = "vehicle_plate_number", length = 30)
     private String vehiclePlateNumber;
 
+    @Column(name = "profile_photo_url", length = 500)
+    private String profilePhotoUrl;
+
+    @Column(name = "vehicle_model", length = 60)
+    private String vehicleModel;
+
+    @Column(name = "vehicle_color", length = 30)
+    private String vehicleColor;
+
     @Column(name = "emergency_contact_name", length = 100)
     private String emergencyContactName;
 

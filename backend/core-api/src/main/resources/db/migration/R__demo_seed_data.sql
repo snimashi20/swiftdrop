@@ -60,8 +60,10 @@ BEGIN
     -- Courier profile (Colombo zone) and an approved merchant
     SELECT id INTO v_colombo_zone FROM zones WHERE district = 'Colombo';
 
-    INSERT INTO courier_profiles (user_id, vehicle_type, zone_id)
-    VALUES (v_courier_user_id, 'MOTORBIKE', v_colombo_zone)
+    INSERT INTO courier_profiles (user_id, vehicle_type, zone_id,
+                                  vehicle_plate_number, vehicle_model, vehicle_color)
+    VALUES (v_courier_user_id, 'MOTORBIKE', v_colombo_zone,
+            'BCD-4821', 'Honda CB125', 'Red')
     RETURNING id INTO v_courier_id;
 
     INSERT INTO merchants (user_id, business_name, registration_number, contact_name,
