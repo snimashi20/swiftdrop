@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../../../lib/api';
 import { useSearchParams } from 'react-router-dom';
 import { Navigation, Route } from 'lucide-react';
 import type { CourierDelivery } from '../types';
@@ -15,6 +16,53 @@ function parseFilterParam(raw: string | null): FilterTab {
   if (!raw) return 'ALL';
   const upper = raw.toUpperCase() as FilterTab;
   return VALID_TABS.includes(upper) ? upper : 'ALL';
+}
+
+function ProofPhotoPreview({ url }: { url: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    const normalized = url.startsWith('/uploads/proofs/')
+      ? `/courier/proofs/${url.slice('/uploads/proofs/'.length)}`
+      : url.replace(/^\/api\/v1/, '');
+
+    api
+      .get(normalized, { responseType: 'blob' })
+      .then((res) => {
+        objectUrl = URL.createObjectURL(res.data);
+        setSrc(objectUrl);
+      })
+      .catch(() => setFailed(true));
+
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+
+  if (failed) {
+    return (
+      <p className="text-[11px] text-slate-400 italic">Proof photo unavailable</p>
+    );
+  }
+  if (!src) {
+    return (
+      <div className="h-28 w-full rounded-lg bg-slate-100 animate-pulse" />
+    );
+  }
+  return (
+    <a href={src} target="_blank" rel="noreferrer" className="block group">
+      <img
+        src={src}
+        alt="Delivery proof"
+        className="h-32 w-full rounded-lg object-cover border border-emerald-200 group-hover:opacity-95 transition"
+      />
+      <span className="mt-1 inline-block text-[11px] font-medium text-emerald-700 underline">
+        View full proof photo
+      </span>
+    </a>
+  );
 }
 
 export const TodayDeliveriesPage: React.FC = () => {
@@ -247,6 +295,15 @@ export const TodayDeliveriesPage: React.FC = () => {
                 >
                   ↻ Retry Delivery (Out for Delivery)
                 </button>
+              )}
+
+              {item.status === 'DELIVERED' && item.proofPhotoUrl && (
+                <div className="pt-1 space-y-1">
+                  <p className="text-[11px] font-semibold text-emerald-700">
+                    ✓ Delivery Proof Photo
+                  </p>
+                  <ProofPhotoPreview url={item.proofPhotoUrl} />
+                </div>
               )}
             </div>
           </div>

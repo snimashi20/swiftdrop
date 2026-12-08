@@ -46,7 +46,7 @@ import { RoleSelectionPage } from "./features/auth/RoleSelectionPage";
 import { WaitingApprovalPage } from "./features/auth/WaitingApprovalPage";
 import { MyNotificationsPage } from "./features/notifications/MyNotificationsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
-import { ShopHomePage } from "./features/shop/ShopHomePage";
+import { HomePage } from "./features/home";
 import { NotFoundPage } from "./components/NotFoundPage";
 
 function PublicRedirect() {
@@ -63,7 +63,7 @@ export function App() {
   return (
     <AuthProvider>
       <Routes>
-        <Route path="/" element={<ShopHomePage />} />
+        <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/merchant/register" element={<MerchantRegisterPage />} />
