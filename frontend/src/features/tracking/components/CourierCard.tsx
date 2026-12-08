@@ -42,10 +42,10 @@ export default function CourierCard({ status, courier, owner }: Props) {
     return (
       <section
         aria-label="Courier"
-        className="rounded-2xl border border-dashed border-ink/15 bg-mist/60 p-5 text-sm text-ink/70"
+        className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm"
       >
-        <h2 className="font-display text-base font-bold text-ink">Courier isn’t assigned yet</h2>
-        <p className="mt-1">We’ll show your courier’s details here once one is assigned.</p>
+        <h2 className="font-display text-xl font-bold text-ink">Courier isn’t assigned yet</h2>
+        <p className="mt-1 text-sm text-ink/70">We’ll show your courier’s details here once one is assigned.</p>
       </section>
     );
   }

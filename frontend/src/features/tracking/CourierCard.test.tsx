@@ -32,6 +32,14 @@ describe('CourierCard', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('draws the not-assigned message as a plain white card like the other cards', () => {
+    render(<CourierCard status="CREATED" courier={null} />);
+    const card = screen.getByRole('region', { name: 'Courier' });
+    expect(card).toHaveClass('bg-white');
+    expect(card).not.toHaveClass('bg-mist/60');
+    expect(card).not.toHaveClass('border-dashed');
+  });
+
   it('shows name, vehicle and the masked plate on the public page, with no Call button', () => {
     render(<CourierCard status="IN_TRANSIT" courier={publicInfo} />);
     expect(screen.getByText('Kasun P.')).toBeInTheDocument();

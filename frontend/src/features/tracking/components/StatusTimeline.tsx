@@ -7,7 +7,6 @@ interface Props {
   timeline: TimelineEntry[];
   eta?: EtaResult | null; // optional: adds a time under each step
   orientation?: 'horizontal' | 'vertical'; // vertical fits a narrow side column
-  showHistory?: boolean; // horizontal only: false for a slim progress strip without the history list
 }
 
 function formatTime(iso: string): string {
@@ -16,13 +15,7 @@ function formatTime(iso: string): string {
 }
 
 /** Progress steps + history list. Reused by the customer parcel detail page. */
-export default function StatusTimeline({
-  status,
-  timeline,
-  eta,
-  orientation = 'horizontal',
-  showHistory = true,
-}: Props) {
+export default function StatusTimeline({ status, timeline, eta, orientation = 'horizontal' }: Props) {
   const reached = new Set(timeline.map((e) => e.status));
   const failed = status === 'FAILED';
   const cancelled = status === 'CANCELLED';
@@ -153,26 +146,24 @@ export default function StatusTimeline({
         })}
       </ol>
 
-      {showHistory && (
-        <section aria-label="History">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/50">History</h2>
-          <ul className="divide-y divide-ink/10 rounded-xl border border-ink/10 bg-white">
-            {history.map((entry) => (
-              <li key={`${entry.status}-${entry.changedAt}`} className="p-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className={`font-medium ${entry.status === 'FAILED' ? 'text-red-700' : ''}`}>
-                    {STATUS_LABEL[entry.status]}
-                  </span>
-                  <time className="text-xs text-ink/50" dateTime={entry.changedAt}>
-                    {formatTime(entry.changedAt)}
-                  </time>
-                </div>
-                {entry.note && <p className="mt-1 text-sm text-ink/60">{entry.note}</p>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section aria-label="History">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink/50">History</h2>
+        <ul className="divide-y divide-ink/10 rounded-xl border border-ink/10 bg-white">
+          {history.map((entry) => (
+            <li key={`${entry.status}-${entry.changedAt}`} className="p-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className={`font-medium ${entry.status === 'FAILED' ? 'text-red-700' : ''}`}>
+                  {STATUS_LABEL[entry.status]}
+                </span>
+                <time className="text-xs text-ink/50" dateTime={entry.changedAt}>
+                  {formatTime(entry.changedAt)}
+                </time>
+              </div>
+              {entry.note && <p className="mt-1 text-sm text-ink/60">{entry.note}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

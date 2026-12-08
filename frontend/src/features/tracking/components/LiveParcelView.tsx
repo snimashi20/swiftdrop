@@ -7,12 +7,11 @@ import TrackingMap from './TrackingMap';
 import { TRACKING_NUMBER_REGEX } from '../statusMeta';
 import { useEta } from '../useEta';
 import { useLiveTracking } from '../useLiveTracking';
-import { useMediaQuery } from '../useMediaQuery';
 import { useOwnerCourier } from '../useOwnerCourier';
 
 /**
- * Everything below the page title for one parcel: details bar, a progress strip across the top
- * (vertical list on phones), then the courier card and estimate on the left with the live map beside them.
+ * Everything below the page title for one parcel: details bar, then estimate and progress on the
+ * left with the live map beside them.
  * Shared by the public tracking page and the customer parcel detail page.
  */
 export default function LiveParcelView({
@@ -33,7 +32,6 @@ export default function LiveParcelView({
     data?.courier?.displayName,
   );
   const [expanded, setExpanded] = useState(false);
-  const wide = useMediaQuery('(min-width: 768px)'); // horizontal strip needs room for 5 labels
 
   useEffect(() => {
     if (!expanded) return;
@@ -70,25 +68,16 @@ export default function LiveParcelView({
         <div className="space-y-3">
           <ShipmentInfoBar data={data} />
 
-          {/* Progress strip across the top on tablets and wider. */}
-          {wide && (
-            <section aria-label="Shipment progress" className="rounded-2xl border border-ink/10 bg-white px-5 py-5 shadow-sm sm:px-8">
-              <StatusTimeline status={data.status} timeline={data.timeline} eta={eta} orientation="horizontal" showHistory={false} />
-            </section>
-          )}
-
-          {/* Left: courier card, then the estimate. Right: the map card, stretched to the same height
-              as the left side so both columns end together. On phones the progress list comes first. */}
+          {/* Left: estimate + progress at full size. Right: the map card, stretched to the same height
+              as the left side so both columns end together. */}
           <div className="grid gap-4 lg:grid-cols-[minmax(19rem,25rem)_minmax(0,1fr)] lg:items-stretch">
             <div className="flex flex-col gap-4">
-              {!wide && (
-                <section aria-label="Shipment progress" className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-6">
-                  <h2 className="mb-4 font-display text-xl font-bold text-ink">Shipment progress</h2>
-                  <StatusTimeline status={data.status} timeline={data.timeline} eta={eta} orientation="vertical" />
-                </section>
-              )}
               <CourierCard status={data.status} courier={data.courier} owner={ownerView ? ownerCourier : null} />
               {eta && <DeliveryEstimate eta={eta} compact />}
+              <section aria-label="Shipment progress" className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-6">
+                <h2 className="mb-4 font-display text-xl font-bold text-ink">Shipment progress</h2>
+                <StatusTimeline status={data.status} timeline={data.timeline} eta={eta} orientation="vertical" />
+              </section>
             </div>
 
             <section
