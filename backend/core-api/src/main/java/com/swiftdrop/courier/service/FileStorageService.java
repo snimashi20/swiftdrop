@@ -76,6 +76,19 @@ public class FileStorageService {
         }
     }
 
+    /** Category folder for courier profile photos shown on the public tracking page. */
+    public static final String COURIER_PHOTO_CATEGORY = "courier-photos";
+
+    /**
+     * Stores a courier profile photo (same 5MB / JPEG-PNG / UUID rules) and returns the public URL
+     * it is served from (see CourierPhotoController).
+     */
+    public String storeCourierPhoto(MultipartFile file) {
+        String documentUrl = storeDocument(file, COURIER_PHOTO_CATEGORY);
+        String filename = documentUrl.substring(documentUrl.lastIndexOf('/') + 1);
+        return "/api/v1/tracking/courier-photos/" + filename;
+    }
+
     /**
      * Loads a stored KYC document safely with path-traversal protection.
      */

@@ -7,22 +7,40 @@ import com.swiftdrop.webhook.service.WebhookDispatcherService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+import org.springframework.amqp.rabbit.annotation.RabbitHandler;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@RabbitListener(queues = RabbitMQConfig.WEBHOOK_QUEUE)
 public class WebhookEventListener {
 
     private final WebhookDispatcherService webhookDispatcherService;
     private final ObjectMapper objectMapper;
 
     /**
-     * Consumes status change events from the webhook.parcel-status queue.
+     * Consumes deserialized status change events from the webhook.parcel-status queue.
+     */
+    @RabbitHandler
+    public void onParcelStatusChanged(ParcelStatusChangedEvent event) {
+        if (event == null || event.trackingNumber() == null) {
+            log.warn("Discarding malformed or empty ParcelStatusChangedEvent to DLQ");
+            throw new AmqpRejectAndDontRequeueException("Malformed event missing trackingNumber");
+        }
+
+        log.info("Processing webhook for parcel {} (Status: {} -> {})",
+                event.trackingNumber(), event.oldStatus(), event.newStatus());
+
+        webhookDispatcherService.dispatch(event);
+    }
+
+    /**
+     * Consumes raw JSON string payloads from the webhook.parcel-status queue.
      * Throws AmqpRejectAndDontRequeueException on unrecoverable bad data to move the message to DLQ.
      */
-    @RabbitListener(queues = RabbitMQConfig.WEBHOOK_QUEUE)
+    @RabbitHandler
     public void onParcelStatusChanged(String rawEventJson) {
         log.info("Received event on queue [{}]: {}", RabbitMQConfig.WEBHOOK_QUEUE, rawEventJson);
 
@@ -36,14 +54,6 @@ public class WebhookEventListener {
             throw new AmqpRejectAndDontRequeueException("Unparseable webhook event message", ex);
         }
 
-        if (event == null || event.trackingNumber() == null) {
-            log.warn("Discarding malformed or empty ParcelStatusChangedEvent to DLQ");
-            throw new AmqpRejectAndDontRequeueException("Malformed event missing trackingNumber");
-        }
-
-        log.info("Processing webhook for parcel {} (Status: {} -> {})",
-                event.trackingNumber(), event.oldStatus(), event.newStatus());
-
-        webhookDispatcherService.dispatch(event);
+        onParcelStatusChanged(event);
     }
 }

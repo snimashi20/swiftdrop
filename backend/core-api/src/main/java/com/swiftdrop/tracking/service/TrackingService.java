@@ -4,6 +4,7 @@ import com.swiftdrop.common.exception.NotFoundException;
 import com.swiftdrop.parcel.domain.Address;
 import com.swiftdrop.parcel.domain.Parcel;
 import com.swiftdrop.parcel.repository.ParcelRepository;
+import com.swiftdrop.tracking.dto.CourierPublicInfo;
 import com.swiftdrop.tracking.dto.TrackingResponse;
 import com.swiftdrop.tracking.repository.StatusHistoryRepository;
 import lombok.RequiredArgsConstructor;
@@ -24,15 +25,26 @@ public class TrackingService {
 
     private final ParcelRepository parcelRepository;
     private final StatusHistoryRepository statusHistoryRepository;
+    private final CourierInfoService courierInfoService;
+
+    /** Upper-cased tracking number, or null when it does not match SD + 10 characters. */
+    static String normalizeOrNull(String trackingNumber) {
+        String normalized = trackingNumber == null ? "" : trackingNumber.trim().toUpperCase(Locale.ROOT);
+        return TRACKING_NUMBER.matcher(normalized).matches() ? normalized : null;
+    }
+
+    static NotFoundException notFound() {
+        return new NotFoundException(NOT_FOUND);
+    }
 
     @Transactional(readOnly = true)
     public TrackingResponse getByTrackingNumber(String trackingNumber) {
-        String normalized = trackingNumber == null ? "" : trackingNumber.trim().toUpperCase(Locale.ROOT);
-        if (!TRACKING_NUMBER.matcher(normalized).matches()) {
-            throw new NotFoundException(NOT_FOUND);
+        String normalized = normalizeOrNull(trackingNumber);
+        if (normalized == null) {
+            throw notFound();
         }
         Parcel parcel = parcelRepository.findByTrackingNumber(normalized)
-                .orElseThrow(() -> new NotFoundException(NOT_FOUND));
+                .orElseThrow(TrackingService::notFound);
 
         List<TrackingResponse.Entry> timeline = statusHistoryRepository
                 .findByParcelIdOrderByChangedAtAsc(parcel.getId()).stream()
@@ -42,13 +54,16 @@ public class TrackingService {
             timeline = List.of(new TrackingResponse.Entry(parcel.getStatus(), parcel.getCreatedAt()));
         }
 
+        CourierPublicInfo courier = courierInfoService.publicInfoFor(parcel).orElse(null);
+
         return new TrackingResponse(
                 parcel.getTrackingNumber(),
                 parcel.getStatus(),
                 shortName(parcel.getReceiverName()),
                 cityOf(parcel.getPickup()),
                 cityOf(parcel.getDropoff()),
-                timeline);
+                timeline,
+                courier);
     }
 
     /** "Nimal Perera" -> "N. Perera"; "Nimal" -> "N."; blank -> "". */

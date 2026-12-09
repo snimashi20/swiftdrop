@@ -107,7 +107,7 @@ export default function ParcelDetailPage() {
           ← {fallback.label}
         </Link>
       )}
-      <LiveParcelView trackingNumber={normalized} />
+      <LiveParcelView trackingNumber={normalized} ownerView={isCustomer} />
     </div>
   );
 }

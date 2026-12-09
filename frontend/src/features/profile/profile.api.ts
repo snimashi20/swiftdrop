@@ -73,6 +73,9 @@ export interface CourierFullProfile extends UserProfile {
   residentialAddress?: string;
   vehicleType?: string;
   vehiclePlateNumber?: string;
+  vehicleModel?: string | null;
+  vehicleColor?: string | null;
+  profilePhotoUrl?: string | null;
   drivingLicenseNumber?: string;
   drivingLicenseExpiry?: string;
   zoneId?: number;
@@ -85,5 +88,34 @@ export interface CourierFullProfile extends UserProfile {
 
 export const fetchCourierProfile = async (): Promise<CourierFullProfile> => {
   const response = await api.get<CourierFullProfile>("/courier/profile");
+  return response.data;
+};
+
+/** What customers see about the courier on the tracking page. */
+export interface CourierPublicProfile {
+  profilePhotoUrl: string | null;
+  vehicleModel: string | null;
+  vehicleColor: string | null;
+}
+
+export const uploadCourierPhoto = async (file: File): Promise<CourierPublicProfile> => {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await api.post<CourierPublicProfile>("/courier/profile/photo", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return response.data;
+};
+
+export const removeCourierPhoto = async (): Promise<CourierPublicProfile> => {
+  const response = await api.delete<CourierPublicProfile>("/courier/profile/photo");
+  return response.data;
+};
+
+export const updateCourierVehicle = async (data: {
+  vehicleModel: string;
+  vehicleColor: string;
+}): Promise<CourierPublicProfile> => {
+  const response = await api.put<CourierPublicProfile>("/courier/profile/vehicle", data);
   return response.data;
 };

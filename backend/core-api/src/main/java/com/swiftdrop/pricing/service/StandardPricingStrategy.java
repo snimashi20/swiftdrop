@@ -3,6 +3,7 @@ package com.swiftdrop.pricing.service;
 import com.swiftdrop.parcel.domain.ParcelSize;
 import com.swiftdrop.pricing.domain.PricingRule;
 import org.springframework.stereotype.Component;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -10,26 +11,25 @@ import java.math.RoundingMode;
 public class StandardPricingStrategy implements PricingStrategy {
 
     @Override
-    public BigDecimal calculateFee(PricingRule rule, ParcelSize size, BigDecimal weightKg, boolean isInterZone) {
+    public BigDecimal calculateFee(PricingRule rule, ParcelSize size, double weightKg, int zonesCrossed) {
+        if (weightKg < 0) {
+            throw new IllegalArgumentException("Weight cannot be negative");
+        }
         
-        if (weightKg == null || weightKg.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Weight must be greater than zero");
+        BigDecimal sizeFactor;
+        switch (size) {
+            case M: sizeFactor = rule.getSizeFactorM(); break;
+            case L: sizeFactor = rule.getSizeFactorL(); break;
+            case S:
+            default: sizeFactor = rule.getSizeFactorS(); break;
         }
 
-        BigDecimal base = rule.getBaseFee();
-        BigDecimal total = base.add(weightKg.multiply(rule.getPerKgFee()));
-
-        BigDecimal sizeFactor = switch (size) {
-            case S -> rule.getSizeFactorS();
-            case M -> rule.getSizeFactorM();
-            case L -> rule.getSizeFactorL();
-        };
-        total = total.multiply(sizeFactor);
-
-        if (isInterZone) {
-            total = total.add(rule.getInterZoneSurcharge());
-        }
-
-        return total.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal basePlusWeight = rule.getBaseFee()
+                .add(rule.getPerKgFee().multiply(BigDecimal.valueOf(weightKg)));
+        BigDecimal subtotal = basePlusWeight.multiply(sizeFactor);
+        BigDecimal surcharge = rule.getInterZoneSurcharge()
+                .multiply(BigDecimal.valueOf(zonesCrossed));
+        
+        return subtotal.add(surcharge).setScale(2, RoundingMode.HALF_UP);
     }
 }
