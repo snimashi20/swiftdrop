@@ -115,7 +115,10 @@ services:
     volumes:
       - courier_uploads:/app/uploads
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      # Liveness, not the aggregate health: a DOWN db/rabbit/mail/diskSpace indicator must
+      # not make the container unhealthy, because notification-service and ai-assistant gate
+      # on service_healthy and would never start. Aggregate health stays at /actuator/health.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/liveness || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 20
