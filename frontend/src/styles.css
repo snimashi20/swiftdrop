@@ -6,3 +6,9 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
 button, input, select { font: inherit; }
+
+/* Keep Leaflet's internal z-indexes (200-1000) inside the map, so a map never paints over
+   the header, the notification dropdown or the chat button. Applies to every map in the app. */
+.leaflet-container {
+  isolation: isolate;
+}

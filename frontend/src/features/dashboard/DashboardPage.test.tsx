@@ -204,8 +204,10 @@ describe("CustomerOverviewPage", () => {
     render(<MemoryRouter><DashboardPage /></MemoryRouter>);
 
     expect(await screen.findByText("Hello, Kasun.")).toBeInTheDocument();
-    expect(screen.getByText("No parcels booked yet")).toBeInTheDocument();
-    expect(screen.getByText("Book your first delivery")).toBeInTheDocument();
+    
+    // FIX: Use findByText to await the async fetch resolution
+    expect(await screen.findByText("No parcels booked yet")).toBeInTheDocument();
+    expect(await screen.findByText("Book your first delivery")).toBeInTheDocument();
   });
 
   it("handles fetch error gracefully", async () => {

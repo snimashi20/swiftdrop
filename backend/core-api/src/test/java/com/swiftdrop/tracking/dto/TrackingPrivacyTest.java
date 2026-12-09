@@ -25,9 +25,24 @@ class TrackingPrivacyTest {
     @Test
     void publicTrackingResponseHasOnlySafeFields() {
         assertEquals(
-                Set.of("trackingNumber", "status", "receiverName", "pickupCity", "dropoffCity", "timeline"),
+                Set.of("trackingNumber", "status", "receiverName", "pickupCity", "dropoffCity", "timeline", "courier"),
                 fieldsOf(TrackingResponse.class));
         assertEquals(Set.of("status", "changedAt"), fieldsOf(TrackingResponse.Entry.class));
+    }
+
+    @Test
+    void publicCourierInfoHasNoPhoneSurnameOrFullPlate() {
+        assertEquals(
+                Set.of("displayName", "photoUrl", "vehicleType", "vehicleModel", "vehicleColor", "plateMasked", "active"),
+                fieldsOf(CourierPublicInfo.class));
+    }
+
+    @Test
+    void onlyTheOwnerCourierResponseCarriesAPhone() {
+        assertEquals(
+                Set.of("displayName", "photoUrl", "vehicleType", "vehicleModel", "vehicleColor", "plateNumber",
+                        "phone", "canCall"),
+                fieldsOf(OwnerCourierResponse.class));
     }
 
     @Test

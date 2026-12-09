@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -124,6 +125,39 @@ class ApiKeyAuthenticationFilterMockMvcTest {
                 // timestamp must be a string matching ISO-8601, NOT a numeric epoch
                 .andExpect(jsonPath("$.timestamp").isString())
                 .andExpect(jsonPath("$.timestamp").value(org.hamcrest.Matchers.matchesRegex(ISO8601_REGEX)));
+    }
+
+    @Test
+    @DisplayName("Blank API key returns 401 without attempting a hash lookup")
+    void blankKey_returns401WithoutHashing() throws Exception {
+        mockMvc.perform(get("/api/v1/merchant-api/test").header("X-API-Key", "   "))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_API_KEY"));
+
+        verifyNoInteractions(apiKeyService);
+    }
+
+    @Test
+    @DisplayName("Hashing failure returns the same unauthorized response")
+    void hashingFailure_returns401() throws Exception {
+        when(apiKeyService.hashKey("invalid-key")).thenThrow(new IllegalArgumentException("invalid key"));
+
+        mockMvc.perform(get("/api/v1/merchant-api/test").header("X-API-Key", "invalid-key"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_API_KEY"));
+    }
+
+    @Test
+    @DisplayName("API key without a merchant is forbidden")
+    void keyWithoutMerchant_returns403() throws Exception {
+        String testKey = "sdk_unlinked_dummy_key_12345678901234567890";
+        when(apiKeyService.hashKey(testKey)).thenReturn("unlinked-hash");
+        when(apiKeyService.findActiveKeyByHash("unlinked-hash"))
+                .thenReturn(Optional.of(ApiKey.builder().id(400L).merchant(null).active(true).build()));
+
+        mockMvc.perform(get("/api/v1/merchant-api/test").header("X-API-Key", testKey))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MERCHANT_NOT_APPROVED"));
     }
 
     @Test
@@ -238,5 +272,14 @@ class ApiKeyAuthenticationFilterMockMvcTest {
                 .andExpect(jsonPath("$.code").value("INVALID_API_KEY"))
                 .andExpect(jsonPath("$.message").value("Invalid or missing API key"))
                 .andExpect(jsonPath("$.path").value("/api/v1/merchant-api/test"));
+    }
+
+    @Test
+    @DisplayName("Requests outside merchant API bypass API key authentication")
+    void requestOutsideMerchantApiSkipsFilter() throws Exception {
+        mockMvc.perform(get("/outside"))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(apiKeyService);
     }
 }

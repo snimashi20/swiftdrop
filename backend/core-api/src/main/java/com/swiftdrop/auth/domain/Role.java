@@ -46,6 +46,38 @@ public enum Role {
     }
 
     /**
+     * The form a role is stored in: the enum name without the {@code ROLE_} prefix, e.g.
+     * {@code "CUSTOMER"}.
+     *
+     * <p>The {@code users.role} column holds the bare name - that is the column default and what
+     * {@code V202611131000__strip_role_prefix} converted every existing row to. The prefix belongs
+     * only to Spring Security authorities, which are built by prepending {@code ROLE_} on read, so a
+     * stored {@code "ROLE_CUSTOMER"} becomes the authority {@code "ROLE_ROLE_CUSTOMER"} and every
+     * {@code hasRole('CUSTOMER')} check on that account fails. Persist through this method so the
+     * two conventions cannot drift again.
+     *
+     * @return the bare role name, or the stripped default if {@code roleStr} names no known role
+     */
+    public static String storageName(String roleStr, String defaultRole) {
+        Role role = fromString(roleStr);
+        return role == null ? strip(defaultRole) : strip(role.name());
+    }
+
+    /** The bare role name, falling back to {@code CUSTOMER}. */
+    public static String storageName(String roleStr) {
+        return storageName(roleStr, CUSTOMER);
+    }
+
+    /** Drops a leading {@code ROLE_} and upper-cases, without checking the name is known. */
+    public static String strip(String roleStr) {
+        if (roleStr == null) {
+            return null;
+        }
+        String clean = roleStr.trim().toUpperCase();
+        return clean.startsWith("ROLE_") ? clean.substring("ROLE_".length()) : clean;
+    }
+
+    /**
      * Checks if the given role is allowed for self-registration (CUSTOMER, MERCHANT, COURIER).
      */
     public static boolean isSelfRegisterable(String roleStr) {

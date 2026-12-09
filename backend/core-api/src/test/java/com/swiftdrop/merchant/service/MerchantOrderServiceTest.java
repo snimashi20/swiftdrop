@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.swiftdrop.common.exception.ConflictException;
@@ -164,6 +165,38 @@ class MerchantOrderServiceTest {
     }
 
     @Test
+    void duplicateBulkKeyWithMatchingBatchSizeReturnsOriginalOrders() {
+        MerchantOrder secondOrder = MerchantOrder.builder()
+                .id(10L).merchant(merchant).parcelId(11L).idempotencyKey("bulk:key:1").build();
+        when(merchantRepository.findById(7L)).thenReturn(Optional.of(merchant));
+        when(parcelService.createForMerchant(eq(7L), any()))
+                .thenThrow(new DataIntegrityViolationException("duplicate"));
+        when(orderRepository.findByMerchantIdAndIdempotencyKeyStartingWithOrderByIdAsc(
+                7L, MerchantOrderService.bulkPrefix("batch")))
+                .thenReturn(List.of(order, secondOrder));
+        when(parcelRepository.findAllById(List.of(11L))).thenReturn(List.of(parcel));
+        when(mapper.toResponse(any(), eq(parcel))).thenReturn(response);
+
+        MerchantOrderService.BulkCreationResult result =
+                service.createBulk(7L, "batch", List.of(request(), request()));
+
+        assertFalse(result.created());
+        assertEquals(2, result.responses().size());
+    }
+
+    @Test
+    void duplicateBulkKeyWithoutSavedOrdersThrowsNotFound() {
+        when(merchantRepository.findById(7L)).thenReturn(Optional.of(merchant));
+        when(parcelService.createForMerchant(eq(7L), any()))
+                .thenThrow(new DataIntegrityViolationException("duplicate"));
+        when(orderRepository.findByMerchantIdAndIdempotencyKeyStartingWithOrderByIdAsc(
+                7L, MerchantOrderService.bulkPrefix("batch")))
+                .thenReturn(List.of());
+
+        assertThrows(NotFoundException.class, () -> service.createBulk(7L, "batch", List.of(request())));
+    }
+
+    @Test
     void listDashboardBatchLoadsParcelsAndEscapesLikeWildcards() {
         var pageable = org.springframework.data.domain.PageRequest.of(0, 20);
         when(orderRepository.searchDashboardOrders(eq(7L), eq(null), eq("100!%order!_1"), eq(pageable)))
@@ -176,6 +209,51 @@ class MerchantOrderServiceTest {
         assertEquals(1, page.getTotalElements());
         verify(parcelRepository).findAllById(List.of(11L));
         verify(parcelRepository, never()).findById(any());
+    }
+
+    @Test
+    void blankDashboardSearchUsesUnfilteredQuery() {
+        var pageable = org.springframework.data.domain.PageRequest.of(0, 20);
+        when(orderRepository.findDashboardOrders(7L, ParcelStatus.CREATED, pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(), pageable, 0));
+
+        var page = service.listDashboard(7L, ParcelStatus.CREATED, "  ", pageable);
+
+        assertEquals(0, page.getTotalElements());
+        verify(orderRepository).findDashboardOrders(7L, ParcelStatus.CREATED, pageable);
+        verify(orderRepository, never()).searchDashboardOrders(any(), any(), any(), any());
+        verifyNoInteractions(parcelRepository);
+    }
+
+    @Test
+    void dashboardCountsIncludeZeroForUnreturnedStatuses() {
+        when(orderRepository.countDashboardOrdersByStatus(7L))
+                .thenReturn(List.<Object[]>of(new Object[]{ParcelStatus.DELIVERED, 3L}));
+
+        var counts = service.countDashboardByStatus(7L);
+
+        assertEquals(3L, counts.get(ParcelStatus.DELIVERED));
+        assertEquals(0L, counts.get(ParcelStatus.CREATED));
+        assertEquals(ParcelStatus.values().length, counts.size());
+    }
+
+    @Test
+    void getFailsWhenStoredOrderHasNoParcel() {
+        when(orderRepository.findByMerchantIdAndParcelTrackingNumber(7L, "SDABCDEFGHIJ"))
+                .thenReturn(Optional.of(order));
+        when(parcelRepository.findById(11L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.get(7L, "SDABCDEFGHIJ"));
+    }
+
+    @Test
+    void emptyOrderPageDoesNotLoadParcels() {
+        var pageable = org.springframework.data.domain.PageRequest.of(0, 20);
+        when(orderRepository.findByMerchantIdOrderByCreatedAtDesc(7L, pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(), pageable, 0));
+
+        assertEquals(0, service.list(7L, pageable).getTotalElements());
+        verifyNoInteractions(parcelRepository);
     }
 
     private MerchantOrderRequest request() {
