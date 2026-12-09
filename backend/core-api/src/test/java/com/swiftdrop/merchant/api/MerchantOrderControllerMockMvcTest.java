@@ -22,6 +22,7 @@ import com.swiftdrop.merchant.security.ApiKeyAuthenticationEntryPoint;
 import com.swiftdrop.merchant.security.ApiKeyAuthenticationFilter;
 import com.swiftdrop.merchant.service.ApiKeyService;
 import com.swiftdrop.merchant.service.MerchantOrderService;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -122,6 +123,15 @@ class MerchantOrderControllerMockMvcTest {
     }
 
     @Test
+    void blankIdempotencyKeyIsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/v1/merchant-api/orders")
+                        .header("X-API-Key", API_KEY).header("Idempotency-Key", "   ")
+                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REQUIRED"));
+    }
+
+    @Test
     void newOrderIsCreatedAndRepeatIsOk() throws Exception {
         when(orderService.create(eq(7L), eq("key"), any()))
                 .thenReturn(new MerchantOrderService.CreationResult(order("SDABCDEFGHIJ"), true))
@@ -185,6 +195,23 @@ class MerchantOrderControllerMockMvcTest {
         mockMvc.perform(post("/api/v1/merchant-api/orders/bulk").header("X-API-Key", API_KEY)
                         .header("Idempotency-Key", "batch").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void newBulkOrderIsCreatedAndRepeatIsOk() throws Exception {
+        String body = "[" + BODY.trim() + "]";
+        when(orderService.createBulk(eq(7L), eq("batch"), any()))
+                .thenReturn(new MerchantOrderService.BulkCreationResult(List.of(order("SDABCDEFGHIJ")), true))
+                .thenReturn(new MerchantOrderService.BulkCreationResult(List.of(order("SDABCDEFGHIJ")), false));
+
+        mockMvc.perform(post("/api/v1/merchant-api/orders/bulk").header("X-API-Key", API_KEY)
+                        .header("Idempotency-Key", "batch").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[0].trackingNumber").value("SDABCDEFGHIJ"));
+        mockMvc.perform(post("/api/v1/merchant-api/orders/bulk").header("X-API-Key", API_KEY)
+                        .header("Idempotency-Key", "batch").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].trackingNumber").value("SDABCDEFGHIJ"));
     }
 
     @Test

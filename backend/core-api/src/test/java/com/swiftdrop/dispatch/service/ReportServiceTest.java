@@ -59,6 +59,13 @@ class ReportServiceTest {
     }
 
     @Test
+    void summary_usesCurrentDateForPublicEntryPoint() {
+        when(repository.findFinishedSince(any(), any())).thenReturn(List.of());
+
+        assertEquals(7, service.summary(7).daily().size());
+    }
+
+    @Test
     void summary_returnsThirtyDays_whenAsked() {
         when(repository.findFinishedSince(any(), any())).thenReturn(List.of());
 
@@ -133,6 +140,20 @@ class ReportServiceTest {
         ReportSummaryResponse result = service.summary(7, TODAY);
 
         assertEquals(0, result.outcomes().delivered());
+    }
+
+    @Test
+    void summary_ignoresUnexpectedStatuses() {
+        when(repository.findFinishedSince(any(), any())).thenReturn(List.of(
+                parcel(ParcelStatus.CREATED, TODAY, null)));
+
+        ReportSummaryResponse result = service.summary(7, TODAY);
+
+        assertEquals(0, result.outcomes().delivered());
+        assertEquals(0, result.outcomes().failed());
+        assertEquals(1, result.perZone().size());
+        assertEquals("Unknown", result.perZone().get(0).district());
+        assertEquals(0, result.perZone().get(0).delivered());
     }
 
     @Test

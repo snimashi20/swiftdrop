@@ -41,7 +41,8 @@ describe("MerchantOrdersPage", () => {
   it("renders order details without duplicating overview summaries", async () => {
     render(<MemoryRouter><MerchantOrdersPage /></MemoryRouter>);
 
-    expect(await screen.findByRole("link", { name: "SD-TEST-1001" })).toHaveAttribute("href", "/track/SD-TEST-1001");
+    expect(await screen.findByRole("link", { name: "SD-TEST-1001" })).toHaveAttribute("href", "/shipments/SD-TEST-1001");
+    expect(screen.getByRole("link", { name: "Track SD-TEST-1001" })).toHaveAttribute("href", "/shipments/SD-TEST-1001");
     expect(screen.getAllByText("IN TRANSIT").length).toBeGreaterThan(1);
     expect(screen.getByText(/Store order SHOP-44/)).toBeInTheDocument();
     expect(screen.getByText("LKR 875.50")).toBeInTheDocument();

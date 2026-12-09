@@ -2,71 +2,70 @@ package com.swiftdrop.pricing.service;
 
 import com.swiftdrop.parcel.domain.ParcelSize;
 import com.swiftdrop.pricing.domain.PricingRule;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
 import java.math.BigDecimal;
-import static org.junit.jupiter.api.Assertions.*;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PricingStrategyTest {
 
-    private final StandardPricingStrategy standardStrategy = new StandardPricingStrategy();
-    private final ExpressPricingStrategy expressStrategy = new ExpressPricingStrategy(standardStrategy);
+    private StandardPricingStrategy standardStrategy;
+    private ExpressPricingStrategy expressStrategy;
+    private PricingRule rule;
 
-    @Test
-    void testStandardPricing_SameZone() {
-        PricingRule rule = getDummyRule();
-        // Base (300) + (2kg * 100) = 500. Size M factor (1.5) = 750. No surcharge.
-        BigDecimal fee = standardStrategy.calculateFee(rule, ParcelSize.M, new BigDecimal("2.0"), false);
-        assertEquals(new BigDecimal("750.00"), fee);
-    }
-
-    @Test
-    void testStandardPricing_InterZone() {
-        PricingRule rule = getDummyRule();
-        // Base (300) + (2kg * 100) = 500. Size M factor (1.5) = 750. + Surcharge (250) = 1000.
-        BigDecimal fee = standardStrategy.calculateFee(rule, ParcelSize.M, new BigDecimal("2.0"), true);
-        assertEquals(new BigDecimal("1000.00"), fee);
-    }
-
-    @Test
-    void testExpressPricing() {
-        PricingRule rule = getDummyRule();
-        // Standard 750 * 1.5 = 1125.
-        BigDecimal fee = expressStrategy.calculateFee(rule, ParcelSize.M, new BigDecimal("2.0"), false);
-        assertEquals(new BigDecimal("1125.00"), fee);
-    }
-
-    @Test
-    void testInvalidWeight() {
-        PricingRule rule = getDummyRule();
-        assertThrows(IllegalArgumentException.class, () -> 
-            standardStrategy.calculateFee(rule, ParcelSize.S, BigDecimal.ZERO, false)
-        );
-    }
-
-    @Test
-    void testStandardPricing_sizeSmall() {
-        PricingRule rule = getDummyRule();
-        BigDecimal fee = standardStrategy.calculateFee(rule, ParcelSize.S, new BigDecimal("1.0"), false);
-        // (300 + 100) * 1.0 = 400
-        assertEquals(new BigDecimal("400.00"), fee);
-    }
-
-    @Test
-    void testStandardPricing_sizeLarge() {
-        PricingRule rule = getDummyRule();
-        BigDecimal fee = standardStrategy.calculateFee(rule, ParcelSize.L, new BigDecimal("1.0"), false);
-        // (300 + 100) * 2.0 = 800
-        assertEquals(new BigDecimal("800.00"), fee);
-    }
-
-    private PricingRule getDummyRule() {
-        return PricingRule.builder()
-                .baseFee(new BigDecimal("300.00"))
-                .perKgFee(new BigDecimal("100.00"))
-                .interZoneSurcharge(new BigDecimal("250.00"))
-                .sizeFactorS(new BigDecimal("1.00"))
+    @BeforeEach
+    void setUp() {
+        standardStrategy = new StandardPricingStrategy();
+        expressStrategy = new ExpressPricingStrategy(standardStrategy);
+        
+        rule = PricingRule.builder()
+                .baseFee(new BigDecimal("200.00"))
+                .perKgFee(new BigDecimal("20.00"))
+                .interZoneSurcharge(new BigDecimal("10.00"))
+                // Test with non-default S factor to prove the strategy uses the DB value
+                .sizeFactorS(new BigDecimal("1.10"))
                 .sizeFactorM(new BigDecimal("1.50"))
                 .sizeFactorL(new BigDecimal("2.00"))
                 .build();
+    }
+
+    @Test
+    void sizeS_usesRuleValue() {
+        // (200 + 2*20) * 1.10 = 264.00
+        assertEquals(new BigDecimal("264.00"), standardStrategy.calculateFee(rule, ParcelSize.S, 2.0, 0));
+    }
+
+    @Test
+    void sizeM_uses1_5Multiplier() {
+        // (200 + 2*20) * 1.50 = 360.00
+        assertEquals(new BigDecimal("360.00"), standardStrategy.calculateFee(rule, ParcelSize.M, 2.0, 0));
+    }
+
+    @Test
+    void sizeL_uses2_0Multiplier() {
+        // (200 + 2*20) * 2.00 = 480.00
+        assertEquals(new BigDecimal("480.00"), standardStrategy.calculateFee(rule, ParcelSize.L, 2.0, 0));
+    }
+
+    @Test
+    void interZone_2Borders_adds20Surcharge() {
+        // (200 + 2*20) * 1.10 + (10 * 2) = 264 + 20 = 284.00
+        assertEquals(new BigDecimal("284.00"), standardStrategy.calculateFee(rule, ParcelSize.S, 2.0, 2));
+    }
+
+    @Test
+    void invalidWeight_throwsException() {
+        assertThrows(IllegalArgumentException.class, () -> {
+            standardStrategy.calculateFee(rule, ParcelSize.S, -1.0, 0);
+        });
+    }
+
+    @Test
+    void expressPricing_roundsTo2Decimals() {
+        // Standard = 264.00, Express = 264.00 * 1.5 = 396.00
+        assertEquals(new BigDecimal("396.00"), expressStrategy.calculateFee(rule, ParcelSize.S, 2.0, 0));
     }
 }

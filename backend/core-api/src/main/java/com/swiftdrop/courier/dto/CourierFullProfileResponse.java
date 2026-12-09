@@ -30,6 +30,9 @@ public class CourierFullProfileResponse {
     private String residentialAddress;
     private String vehicleType;
     private String vehiclePlateNumber;
+    private String vehicleModel;
+    private String vehicleColor;
+    private String profilePhotoUrl;
     private String drivingLicenseNumber;
     private LocalDate drivingLicenseExpiry;
     private Long zoneId;
@@ -55,6 +58,9 @@ public class CourierFullProfileResponse {
                 .residentialAddress(profile.getResidentialAddress())
                 .vehicleType(profile.getVehicleType() != null ? profile.getVehicleType().name() : null)
                 .vehiclePlateNumber(profile.getVehiclePlateNumber())
+                .vehicleModel(profile.getVehicleModel())
+                .vehicleColor(profile.getVehicleColor())
+                .profilePhotoUrl(profile.getProfilePhotoUrl())
                 .drivingLicenseNumber(profile.getDrivingLicenseNumber())
                 .drivingLicenseExpiry(profile.getDrivingLicenseExpiry())
                 .zoneId(profile.getZoneId())

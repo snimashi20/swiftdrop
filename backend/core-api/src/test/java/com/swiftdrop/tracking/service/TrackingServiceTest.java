@@ -5,7 +5,9 @@ import com.swiftdrop.parcel.domain.Address;
 import com.swiftdrop.parcel.domain.Parcel;
 import com.swiftdrop.parcel.domain.ParcelStatus;
 import com.swiftdrop.parcel.repository.ParcelRepository;
+import com.swiftdrop.dispatch.domain.VehicleType;
 import com.swiftdrop.tracking.domain.StatusHistory;
+import com.swiftdrop.tracking.dto.CourierPublicInfo;
 import com.swiftdrop.tracking.dto.TrackingResponse;
 import com.swiftdrop.tracking.repository.StatusHistoryRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,12 +33,14 @@ class TrackingServiceTest {
     private ParcelRepository parcelRepository;
     @Mock
     private StatusHistoryRepository statusHistoryRepository;
+    @Mock
+    private CourierInfoService courierInfoService;
 
     private TrackingService service;
 
     @BeforeEach
     void setUp() {
-        service = new TrackingService(parcelRepository, statusHistoryRepository);
+        service = new TrackingService(parcelRepository, statusHistoryRepository, courierInfoService);
     }
 
     private Address address(String city) {
@@ -106,7 +111,29 @@ class TrackingServiceTest {
     void malformedTrackingNumberIsNotFoundWithoutTouchingTheDatabase() {
         assertThrows(NotFoundException.class, () -> service.getByTrackingNumber("ABC"));
         assertThrows(NotFoundException.class, () -> service.getByTrackingNumber(null));
-        verifyNoInteractions(parcelRepository, statusHistoryRepository);
+        verifyNoInteractions(parcelRepository, statusHistoryRepository, courierInfoService);
+    }
+
+    @Test
+    void parcelWithoutACourierHasNullCourier() {
+        Parcel parcel = parcel();
+        when(parcelRepository.findByTrackingNumber("SD7K2M9QX4LP")).thenReturn(Optional.of(parcel));
+        when(statusHistoryRepository.findByParcelIdOrderByChangedAtAsc(7L)).thenReturn(List.of());
+        when(courierInfoService.publicInfoFor(parcel)).thenReturn(Optional.empty());
+
+        assertNull(service.getByTrackingNumber("SD7K2M9QX4LP").courier());
+    }
+
+    @Test
+    void parcelWithACourierReturnsTheCourierWithoutAPhone() {
+        Parcel parcel = parcel();
+        CourierPublicInfo info = new CourierPublicInfo("Kasun P.", "/api/v1/tracking/courier-photos/a.jpg",
+                VehicleType.MOTORBIKE, "Honda CB125", "Red", "BCD-48\u2022\u2022", true);
+        when(parcelRepository.findByTrackingNumber("SD7K2M9QX4LP")).thenReturn(Optional.of(parcel));
+        when(statusHistoryRepository.findByParcelIdOrderByChangedAtAsc(7L)).thenReturn(List.of());
+        when(courierInfoService.publicInfoFor(parcel)).thenReturn(Optional.of(info));
+
+        assertEquals(info, service.getByTrackingNumber("SD7K2M9QX4LP").courier());
     }
 
     @Test

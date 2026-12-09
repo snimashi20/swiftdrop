@@ -48,11 +48,30 @@ function truckIcon(pulse: boolean) {
 function FitRoute({ path, expanded }: { path: LatLng[]; expanded: boolean }) {
   const map = useMap();
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
+    const fit = () => {
       map.invalidateSize();
-      map.fitBounds(L.latLngBounds(path), { padding: [90, 90] });
-    });
-    return () => cancelAnimationFrame(id);
+      // maxZoom keeps a same-city pickup and drop-off from zooming in too far.
+      map.fitBounds(L.latLngBounds(path), { padding: [90, 90], maxZoom: 14 });
+    };
+    const id = requestAnimationFrame(fit);
+
+    // The card can change height after the first fit (estimate loads, window resizes).
+    // Measuring a too-small box makes the map zoom out to the whole world, so fit again.
+    let resizeId = 0;
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            cancelAnimationFrame(resizeId);
+            resizeId = requestAnimationFrame(fit);
+          });
+    observer?.observe(map.getContainer());
+
+    return () => {
+      cancelAnimationFrame(id);
+      cancelAnimationFrame(resizeId);
+      observer?.disconnect();
+    };
   }, [map, path, expanded]);
   return null;
 }

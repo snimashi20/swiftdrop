@@ -168,13 +168,22 @@ class DispatchServiceTest {
         when(courierRepository.findAll(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(courier(1L, true), courier(2L, true))));
         when(parcelRepository.countActiveByCourier(any())).thenReturn(List.of(load(1L, 3L)));
+        User firstUser = new User();
+        firstUser.setId(101L);
+        firstUser.setFullName("Asha");
+        User secondUser = new User();
+        secondUser.setId(102L);
+        secondUser.setFullName("Nimal");
+        when(userRepository.findAllById(any())).thenReturn(List.of(firstUser, secondUser));
 
         List<CourierWorkloadResponse> result = service.workload(null, null);
 
         assertEquals(2, result.size());
         assertEquals(2L, result.get(0).courierProfileId());
+        assertEquals("Nimal", result.get(0).courierName());
         assertEquals(0, result.get(0).activeDeliveries());
         assertEquals(1L, result.get(1).courierProfileId());
+        assertEquals("Asha", result.get(1).courierName());
         assertEquals(3, result.get(1).activeDeliveries());
     }
 
@@ -188,6 +197,28 @@ class DispatchServiceTest {
 
         assertEquals(1, result.size());
         verify(courierRepository).findByZoneIdAndActive(eq(1L), eq(true), any(Pageable.class));
+    }
+
+    @Test
+    void workload_filtersByZoneOnly() {
+        when(courierRepository.findByZoneId(eq(1L), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(courier(1L, true))));
+        when(parcelRepository.countActiveByCourier(any())).thenReturn(List.of());
+
+        assertEquals(1, service.workload(1L, null).size());
+
+        verify(courierRepository).findByZoneId(eq(1L), any(Pageable.class));
+    }
+
+    @Test
+    void workload_filtersByActiveOnly() {
+        when(courierRepository.findByActive(eq(false), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(courier(1L, false))));
+        when(parcelRepository.countActiveByCourier(any())).thenReturn(List.of());
+
+        assertEquals(1, service.workload(null, false).size());
+
+        verify(courierRepository).findByActive(eq(false), any(Pageable.class));
     }
 
     // ---------- unassigned list ----------
@@ -256,6 +287,16 @@ class DispatchServiceTest {
         when(zoneLookup.zoneIdOfDistrict("Atlantis")).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> service.suggestCourier(5L));
+    }
+
+    @Test
+    void suggestCourier_looksUpZoneWithNullDistrict_whenPickupIsMissing() {
+        when(parcelRepository.findById(5L)).thenReturn(Optional.of(parcel(5L, ParcelStatus.CREATED)));
+        when(zoneLookup.zoneIdOfDistrict(null)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.suggestCourier(5L));
+
+        verify(zoneLookup).zoneIdOfDistrict(null);
     }
 
     @Test
