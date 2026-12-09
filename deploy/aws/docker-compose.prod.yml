@@ -102,8 +102,19 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      # The whole mail block, not just host/port: application.yml defaults
+      # MAIL_SMTP_AUTH to true, so leaving it unset made core-api attempt SMTP AUTH
+      # against credential-less Mailpit. That failed the mail health indicator, which
+      # failed aggregate health, which marked the container unhealthy and stopped
+      # notification-service and ai-assistant from starting at all.
       MAIL_HOST: ${MAIL_HOST:-mailpit}
       MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-noreply@swiftdropto.homes}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-SwiftDrop}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_REDIRECT_URI: https://${SITE_DOMAIN}/login/oauth2/code/google
