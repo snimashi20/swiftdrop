@@ -102,8 +102,19 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      # The whole mail block, not just host/port: application.yml defaults
+      # MAIL_SMTP_AUTH to true, so leaving it unset made core-api attempt SMTP AUTH
+      # against credential-less Mailpit. That failed the mail health indicator, which
+      # failed aggregate health, which marked the container unhealthy and stopped
+      # notification-service and ai-assistant from starting at all.
       MAIL_HOST: ${MAIL_HOST:-mailpit}
       MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-noreply@swiftdropto.homes}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-SwiftDrop}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_REDIRECT_URI: https://${SITE_DOMAIN}/login/oauth2/code/google
@@ -115,7 +126,10 @@ services:
     volumes:
       - courier_uploads:/app/uploads
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      # Liveness, not the aggregate health: a DOWN db/rabbit/mail/diskSpace indicator must
+      # not make the container unhealthy, because notification-service and ai-assistant gate
+      # on service_healthy and would never start. Aggregate health stays at /actuator/health.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/liveness || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 20

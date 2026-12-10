@@ -106,6 +106,14 @@ management:
     web:
       exposure:
         include: health, info, metrics
+  endpoint:
+    health:
+      # Liveness answers "the context started" and ignores db/rabbit/mail/diskSpace, so the
+      # container healthcheck cannot be failed by a degraded dependency. Flyway runs during
+      # context refresh, so liveness UP still means the migrations finished - which is the
+      # guarantee notification-service depends on. Use /actuator/health for diagnosis.
+      probes:
+        enabled: true
 
 # Border distance thresholds for Haversine-based inter-zone surcharge calculation.
 # Distances are in kilometres between the district capitals seeded in the database.
