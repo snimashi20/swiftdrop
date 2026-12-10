@@ -18,6 +18,13 @@ public class RabbitMQConfig {
     public static final String WEBHOOK_QUEUE = "webhook.parcel-status";
     public static final String WEBHOOK_DLQ = "webhook.parcel-status.dlq";
 
+    // Account lifecycle events ride their own exchange. They are not parcel events and nothing
+    // bound to the parcel exchange should ever see them.
+    public static final String ACCOUNT_EXCHANGE = "swiftdrop.account.events";
+    public static final String ACCOUNT_ROUTING_KEY = "account.status.changed";
+    public static final String ACCOUNT_NOTIFICATION_QUEUE = "notification.account-status";
+    public static final String ACCOUNT_NOTIFICATION_DLQ = "notification.account-status.dlq";
+
     @Bean
     public TopicExchange parcelEventsExchange() {
         return new TopicExchange(EXCHANGE);
@@ -61,6 +68,33 @@ public class RabbitMQConfig {
     @Bean
     public Binding webhookBinding(Queue webhookQueue, TopicExchange parcelEventsExchange) {
         return BindingBuilder.bind(webhookQueue).to(parcelEventsExchange).with(ROUTING_KEY);
+    }
+
+    // --- Account lifecycle queue + dead-letter ---
+
+    @Bean
+    public TopicExchange accountEventsExchange() {
+        return new TopicExchange(ACCOUNT_EXCHANGE);
+    }
+
+    @Bean
+    public Queue accountNotificationDeadLetterQueue() {
+        return QueueBuilder.durable(ACCOUNT_NOTIFICATION_DLQ).build();
+    }
+
+    @Bean
+    public Queue accountNotificationQueue() {
+        return QueueBuilder.durable(ACCOUNT_NOTIFICATION_QUEUE)
+                .withArgument("x-dead-letter-exchange", "")
+                .withArgument("x-dead-letter-routing-key", ACCOUNT_NOTIFICATION_DLQ)
+                .build();
+    }
+
+    @Bean
+    public Binding accountNotificationBinding(Queue accountNotificationQueue,
+                                              TopicExchange accountEventsExchange) {
+        return BindingBuilder.bind(accountNotificationQueue)
+                .to(accountEventsExchange).with(ACCOUNT_ROUTING_KEY);
     }
 
     // JSON on the wire; notification-service and the webhook consumer read it with the same converter.

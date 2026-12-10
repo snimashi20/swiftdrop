@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>SwiftDrop Account Update</title>
+</head>
+<body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <h2 style="color: #2563eb;">SwiftDrop — Account Update</h2>
+
+    <p th:if="${!forAdmin}">Hi<span th:if="${displayName != null}" th:text="' ' + ${displayName}"></span>,</p>
+    <p th:if="${forAdmin}">Hi,</p>
+
+    <!-- The outcome first. For a decision e-mail this line is the entire message. -->
+    <p style="font-size: 16px; font-weight: bold;"
+       th:style="${changeType == 'REJECTED' or changeType == 'DEACTIVATED'}
+                 ? 'font-size: 16px; font-weight: bold; color: #dc2626;'
+                 : 'font-size: 16px; font-weight: bold; color: #16a34a;'"
+       th:text="${headline}">Your registration was successful.</p>
+
+    <!-- The reason comes before the details on a rejection: it is what they opened this to find. -->
+    <p th:if="${reason != null and !reason.isEmpty()}"
+       style="padding: 12px; border-left: 4px solid #dc2626; background: #fef2f2; margin: 16px 0;">
+        <strong>Reason:</strong> <span th:text="${reason}">Documents were not legible.</span>
+    </p>
+
+    <table style="border-collapse: collapse; width: 100%; margin: 16px 0;">
+        <tr th:if="${displayName != null}">
+            <td style="padding: 8px; border: 1px solid #e5e7eb;">Name</td>
+            <td style="padding: 8px; border: 1px solid #e5e7eb; font-weight: bold;" th:text="${displayName}">Acme Stores</td>
+        </tr>
+        <tr>
+            <td style="padding: 8px; border: 1px solid #e5e7eb;">Account type</td>
+            <td style="padding: 8px; border: 1px solid #e5e7eb; text-transform: capitalize;" th:text="${accountNoun}">merchant account</td>
+        </tr>
+        <!-- Admins need the applicant's address to find them; the applicant already knows it. -->
+        <tr th:if="${forAdmin and applicantEmail != null}">
+            <td style="padding: 8px; border: 1px solid #e5e7eb;">Applicant email</td>
+            <td style="padding: 8px; border: 1px solid #e5e7eb;" th:text="${applicantEmail}">rider@example.com</td>
+        </tr>
+    </table>
+
+    <p th:if="${nextStep != null}" th:text="${nextStep}">
+        Our team will review your details and email you again once a decision has been made.
+    </p>
+
+    <p style="color: #6b7280; font-size: 12px; margin-top: 32px;">
+        This is an automated notification from SwiftDrop. Please do not reply to this email.
+    </p>
+</body>
+</html>
