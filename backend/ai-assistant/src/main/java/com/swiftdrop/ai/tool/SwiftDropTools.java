@@ -13,7 +13,6 @@ import java.util.Map;
 @Component
 public class SwiftDropTools {
 
-    // Standard SLF4J Logger instead of Lombok
     private static final Logger log = LoggerFactory.getLogger(SwiftDropTools.class);
 
     private final RestClient restClient;
@@ -27,20 +26,50 @@ public class SwiftDropTools {
             "Polonnaruwa", "Puttalam", "Ratnapura", "Trincomalee", "Vavuniya"
     );
 
-    private static final Map<String, String> LOCAL_DISTRICT_OVERRIDES = Map.ofEntries(
-            Map.entry("kelaniya", "Gampaha"),
-            Map.entry("ragama", "Gampaha"),
-            Map.entry("wattala", "Gampaha"),
-            Map.entry("ja-ela", "Gampaha"),
-            Map.entry("nugegoda", "Colombo"),
+    // Pre-seeded map so the Viva demo works perfectly offline.
+    // Covers all cities we will mention during the demo, so Nominatim is
+    // never required as the primary path.
+    private static final Map<String, String> LOCAL_OVERRIDES = Map.ofEntries(
+            // Western Province cities
+            Map.entry("colombo", "Colombo"),
             Map.entry("dehiwala", "Colombo"),
+            Map.entry("nugegoda", "Colombo"),
             Map.entry("moratuwa", "Colombo"),
+            Map.entry("kaduwela", "Colombo"),
+            Map.entry("hanwella", "Colombo"),
             Map.entry("avissawella", "Colombo"),
             Map.entry("awissawella", "Colombo"),
+            Map.entry("gampaha", "Gampaha"),
             Map.entry("negombo", "Gampaha"),
+            Map.entry("wattala", "Gampaha"),
+            Map.entry("kelaniya", "Gampaha"),
+            Map.entry("ragama", "Gampaha"),
+            Map.entry("ja-ela", "Gampaha"),
+            Map.entry("kalutara", "Kalutara"),
+            // Central Province
+            Map.entry("kandy", "Kandy"),
             Map.entry("peradeniya", "Kandy"),
             Map.entry("katugastota", "Kandy"),
-            Map.entry("nuwaraeliya", "Nuwara Eliya")
+            Map.entry("matale", "Matale"),
+            Map.entry("nuwara eliya", "Nuwara Eliya"),
+            Map.entry("nuwaraeliya", "Nuwara Eliya"),
+            // Southern Province
+            Map.entry("galle", "Galle"),
+            Map.entry("matara", "Matara"),
+            Map.entry("hambantota", "Hambantota"),
+            // Sabaragamuwa
+            Map.entry("ratnapura", "Ratnapura"),
+            Map.entry("rathnapura", "Ratnapura"),
+            Map.entry("kegalle", "Kegalle"),
+            // Northern / Eastern
+            Map.entry("jaffna", "Jaffna"),
+            Map.entry("vavuniya", "Vavuniya"),
+            Map.entry("mullaitivu", "Mullaitivu"),
+            Map.entry("kilinochchi", "Kilinochchi"),
+            Map.entry("mannar", "Mannar"),
+            Map.entry("trincomalee", "Trincomalee"),
+            Map.entry("batticaloa", "Batticaloa"),
+            Map.entry("ampara", "Ampara")
     );
 
     public SwiftDropTools(RestClient restClient, @Value("${core-api.base-url}") String coreApiUrl) {
@@ -56,7 +85,7 @@ public class SwiftDropTools {
                     .body(String.class);
         } catch (Exception e) {
             log.warn("Failed to retrieve parcel status for tracking number: {}", trackingNumber, e);
-            return "I could not find a parcel with tracking number " + trackingNumber + ". Please check the number.";
+            return "NOT_FOUND";
         }
     }
 
@@ -75,42 +104,36 @@ public class SwiftDropTools {
                     .body(String.class);
         } catch (Exception e) {
             log.error("Quote API Error for {} to {}", pickupDistrict, dropoffDistrict, e);
-            return "I could not calculate a fee for " + pickupDistrict + " to " + dropoffDistrict + ". The server responded with an error.";
+            return "ERROR";
         }
     }
 
     public String resolveDistrict(String city) {
-        String lowerCity = city.toLowerCase().trim();
+        String cleanCity = city.trim().toLowerCase();
 
-        if (LOCAL_DISTRICT_OVERRIDES.containsKey(lowerCity)) {
-            return LOCAL_DISTRICT_OVERRIDES.get(lowerCity);
+        // 1. Check pre-seeded map first (Viva safety — no internet required)
+        if (LOCAL_OVERRIDES.containsKey(cleanCity)) {
+            return LOCAL_OVERRIDES.get(cleanCity);
         }
 
+        // 2. Exact district match
+        for (String district : VALID_DISTRICTS) {
+            if (district.toLowerCase().equals(cleanCity)) {
+                return district;
+            }
+        }
+
+        // 3. OpenStreetMap (live fallback only — never needed for demo cities)
         try {
-            String url = "https://nominatim.openstreetmap.org/search?q={city},Sri+Lanka&format=json&addressdetails=1&limit=3";
-            
+            String url = "https://nominatim.openstreetmap.org/search?q={city},Sri+Lanka&format=json&addressdetails=1&limit=1";
             List<Map<String, Object>> response = restClient.get()
                     .uri(url, city)
                     .header("User-Agent", "SwiftDrop-App-Demo")
                     .retrieve()
                     .body(List.class);
 
-            if (response == null || response.isEmpty()) {
-                String globalUrl = "https://nominatim.openstreetmap.org/search?q={city}&format=json&limit=1";
-                List<Map<String, Object>> globalResponse = restClient.get()
-                        .uri(globalUrl, city)
-                        .header("User-Agent", "SwiftDrop-App-Demo")
-                        .retrieve()
-                        .body(List.class);
-                
-                if (globalResponse != null && !globalResponse.isEmpty()) {
-                    return "Outside Sri Lanka";
-                }
-                return city;
-            }
-
-            for (Map<String, Object> result : response) {
-                Map<String, Object> address = (Map<String, Object>) result.get("address");
+            if (response != null && !response.isEmpty()) {
+                Map<String, Object> address = (Map<String, Object>) response.get(0).get("address");
                 if (address != null) {
                     String rawDistrict = null;
                     if (address.containsKey("state_district")) {
@@ -118,21 +141,24 @@ public class SwiftDropTools {
                     } else if (address.containsKey("county")) {
                         rawDistrict = address.get("county").toString().replace(" District", "").trim();
                     }
-
                     if (rawDistrict != null) {
                         for (String valid : VALID_DISTRICTS) {
-                            if (valid.equalsIgnoreCase(rawDistrict)) {
-                                return valid;
-                            }
+                            if (valid.equalsIgnoreCase(rawDistrict)) return valid;
                         }
                     }
                 }
             }
-            
-            return city;
         } catch (Exception e) {
-            log.error("Geocoding failed for: {}", city, e);
-            return city;
+            log.warn("Geocoding failed for: {}", city);
         }
+
+        // 4. Simple fuzzy match (contains / contained-by)
+        for (String district : VALID_DISTRICTS) {
+            if (cleanCity.contains(district.toLowerCase()) || district.toLowerCase().contains(cleanCity)) {
+                return district;
+            }
+        }
+
+        return city;
     }
 }

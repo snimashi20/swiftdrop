@@ -37,7 +37,23 @@ chown ec2-user:ec2-user docker-compose.yml Caddyfile .env
 echo "==> Pulling images"
 as_app docker compose pull -q
 echo "==> Starting the stack"
-as_app docker compose up -d --remove-orphans
+# set -e would abort here on failure, before the diagnostics below ever run, which is why a
+# failed deploy previously reported only "dependency failed to start" with no reason. Dump
+# the state and core-api health log on the way out so the CD log says what actually broke.
+if ! as_app docker compose up -d --remove-orphans; then
+  echo "--- compose ps ---"
+  as_app docker compose ps || true
+  echo "--- core-api health log ---"
+  cid=$(as_app docker compose ps -aq core-api 2>/dev/null || true)
+  if [ -n "$cid" ]; then
+    docker inspect --format "{{json .State.Health}}" "$cid" || true
+  fi
+  echo "--- core-api logs (last 100) ---"
+  as_app docker compose logs --tail 100 core-api || true
+  echo "--- disk ---"
+  df -h / || true
+  exit 1
+fi
 if [ "$caddy_changed" = 1 ]; then as_app docker compose restart caddy; fi
 
 echo "==> Waiting for core-api to become healthy"

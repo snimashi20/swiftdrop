@@ -17,6 +17,9 @@ import {
   fetchUserProfile,
   updateUserProfile,
   fetchCourierProfile,
+  uploadCourierPhoto,
+  removeCourierPhoto,
+  updateCourierVehicle,
   type CourierFullProfile,
 } from "./profile.api";
 import { api } from "../../lib/api";
@@ -80,6 +83,8 @@ export const UserProfilePage: React.FC = () => {
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [avatar, setAvatar] = useState<string | null>(null);
+  const [vehicleModel, setVehicleModel] = useState("");
+  const [vehicleColor, setVehicleColor] = useState("");
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -92,6 +97,10 @@ export const UserProfilePage: React.FC = () => {
           setCourierData(cData);
           setFullName(cData.fullName || "");
           setPhoneNumber(cData.phoneNumber || "");
+          setVehicleModel(cData.vehicleModel || "");
+          setVehicleColor(cData.vehicleColor || "");
+          // The photo customers see on the tracking page lives on the server.
+          if (cData.profilePhotoUrl) setAvatar(cData.profilePhotoUrl);
         } else {
           const uData = await fetchUserProfile();
           setFullName(uData.fullName || "");
@@ -134,6 +143,20 @@ export const UserProfilePage: React.FC = () => {
       setMessage("Profile photo updated!");
     };
     reader.readAsDataURL(file);
+
+    if (user?.role === "COURIER") {
+      // Also save it on the server, so customers see it on the tracking page.
+      setErrorMessage("");
+      uploadCourierPhoto(file)
+        .then((saved) => {
+          if (saved.profilePhotoUrl) setAvatar(saved.profilePhotoUrl);
+          setMessage("Profile photo updated. Customers will see it while you deliver their parcels.");
+        })
+        .catch(() => {
+          setMessage("");
+          setErrorMessage("Could not save your photo. Use a JPEG or PNG under 5MB.");
+        });
+    }
   };
 
   const handleRemoveAvatar = () => {
@@ -143,6 +166,9 @@ export const UserProfilePage: React.FC = () => {
     }
     setAvatar(null);
     setMessage("Profile photo removed.");
+    if (user?.role === "COURIER") {
+      removeCourierPhoto().catch(() => setErrorMessage("Could not remove your photo from the server."));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -151,6 +177,9 @@ export const UserProfilePage: React.FC = () => {
     setErrorMessage("");
     try {
       await updateUserProfile({ fullName, phoneNumber });
+      if (user?.role === "COURIER") {
+        await updateCourierVehicle({ vehicleModel, vehicleColor });
+      }
       setMessage("Profile updated successfully!");
     } catch {
       setErrorMessage("Failed to update profile. Please verify phone number format.");
@@ -254,6 +283,14 @@ export const UserProfilePage: React.FC = () => {
             <div>
               <label className="block text-xs font-semibold text-ink/70 mb-1">Vehicle Plate Number</label>
               <input type="text" value={courierData?.vehiclePlateNumber || "N/A"} disabled className="w-full rounded-xl border border-ink/10 bg-mist/50 p-3 text-sm font-mono font-bold text-ink/70 cursor-not-allowed" />
+            </div>
+            <div>
+              <label htmlFor="vehicle-model" className="block text-xs font-semibold text-ink/70 mb-1">Vehicle Model (shown to customers)</label>
+              <input id="vehicle-model" type="text" maxLength={60} placeholder="e.g. Honda CB125" value={vehicleModel} onChange={(e) => setVehicleModel(e.target.value)} className="w-full rounded-xl border border-ink/15 bg-white p-3 text-sm text-ink outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
+            </div>
+            <div>
+              <label htmlFor="vehicle-color" className="block text-xs font-semibold text-ink/70 mb-1">Vehicle Colour (shown to customers)</label>
+              <input id="vehicle-color" type="text" maxLength={30} placeholder="e.g. Red" value={vehicleColor} onChange={(e) => setVehicleColor(e.target.value)} className="w-full rounded-xl border border-ink/15 bg-white p-3 text-sm text-ink outline-none focus:border-coral focus:ring-2 focus:ring-coral/20" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-ink/70 mb-1">Driving License Number</label>

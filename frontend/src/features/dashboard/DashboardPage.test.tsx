@@ -178,7 +178,7 @@ describe("CustomerOverviewPage", () => {
     expect(await screen.findByText("Hello, Kasun.")).toBeInTheDocument();
     // All-time total elements displayed in "Total parcels"
     expect(screen.getByText("Total parcels")).toBeInTheDocument();
-    expect(screen.getByText("30")).toBeInTheDocument();
+    expect(await screen.findByText("30")).toBeInTheDocument();
     expect(screen.getByText("30 shipments recorded")).toBeInTheDocument();
 
     // Derived from the 10 fetched shipments
@@ -204,8 +204,10 @@ describe("CustomerOverviewPage", () => {
     render(<MemoryRouter><DashboardPage /></MemoryRouter>);
 
     expect(await screen.findByText("Hello, Kasun.")).toBeInTheDocument();
-    expect(screen.getByText("No parcels booked yet")).toBeInTheDocument();
-    expect(screen.getByText("Book your first delivery")).toBeInTheDocument();
+    
+    // FIX: Use findByText to await the async fetch resolution
+    expect(await screen.findByText("No parcels booked yet")).toBeInTheDocument();
+    expect(await screen.findByText("Book your first delivery")).toBeInTheDocument();
   });
 
   it("handles fetch error gracefully", async () => {

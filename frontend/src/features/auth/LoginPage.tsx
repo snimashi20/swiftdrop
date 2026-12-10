@@ -8,6 +8,7 @@ import { FormField } from "../../components/FormField";
 import { getApiErrorMessage } from "../../lib/api";
 import { useAuth } from "./AuthContext";
 import { AuthFrame } from "./AuthFrame";
+import { ForgotPasswordModal } from "./ForgotPasswordModal";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 import type { LoginInput } from "./auth.types";
 
@@ -22,6 +23,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [serverError, setServerError] = useState("");
+  const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
 
   const {
     register,
@@ -82,7 +84,8 @@ export function LoginPage() {
   };
 
   return (
-    <AuthFrame title="Welcome back." subtitle="Your delivery network, in one clear view.">
+    <>
+      <AuthFrame title="Welcome back." subtitle="Your delivery network, in one clear view.">
       <div className="space-y-4">
         {isPendingApproval && (
           <div className="rounded-2xl border border-amber-200/80 bg-amber-50/90 p-4 text-amber-900 shadow-sm">
@@ -134,10 +137,19 @@ export function LoginPage() {
             </p>
           )}
 
-          <label className="flex items-center gap-2 text-sm text-ink/60 cursor-pointer">
-            <input type="checkbox" className="accent-coral" {...register("remember")} />
-            Keep me signed in
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-sm text-ink/60 cursor-pointer">
+              <input type="checkbox" className="accent-coral" {...register("remember")} />
+              Keep me signed in
+            </label>
+            <button
+              type="button"
+              onClick={() => setIsForgotPasswordOpen(true)}
+              className="text-sm font-semibold text-coral hover:underline"
+            >
+              Forgot password?
+            </button>
+          </div>
 
           <button
             disabled={isLoading}
@@ -156,5 +168,11 @@ export function LoginPage() {
         </p>
       </div>
     </AuthFrame>
+
+      <ForgotPasswordModal
+        isOpen={isForgotPasswordOpen}
+        onClose={() => setIsForgotPasswordOpen(false)}
+      />
+    </>
   );
 }

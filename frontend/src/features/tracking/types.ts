@@ -13,6 +13,31 @@ export interface TimelineEntry {
   note?: string | null;
 }
 
+export type CourierVehicleType = 'BICYCLE' | 'MOTORBIKE' | 'THREE_WHEELER' | 'CAR' | 'VAN';
+
+/** Courier details on the public page: no phone, no surname, masked plate. */
+export interface CourierPublicInfo {
+  displayName: string; // e.g. "Kasun P."
+  photoUrl: string | null; // null -> default avatar
+  vehicleType: CourierVehicleType | null;
+  vehicleModel: string | null;
+  vehicleColor: string | null;
+  plateMasked: string | null; // e.g. "BCD-48••"
+  active: boolean; // false once the parcel is delivered or failed: only the name is filled
+}
+
+/** Response of GET /api/v1/parcels/{trackingNumber}/courier. Owner only: carries the phone. */
+export interface OwnerCourier {
+  displayName: string;
+  photoUrl: string | null;
+  vehicleType: CourierVehicleType | null;
+  vehicleModel: string | null;
+  vehicleColor: string | null;
+  plateNumber: string | null; // full plate
+  phone: string | null; // null when canCall is false
+  canCall: boolean;
+}
+
 /** Response of GET /api/v1/tracking/{trackingNumber}. Public: no personal data. */
 export interface TrackingResult {
   trackingNumber: string;
@@ -21,6 +46,7 @@ export interface TrackingResult {
   pickupCity: string;
   dropoffCity: string;
   timeline: TimelineEntry[];
+  courier?: CourierPublicInfo | null; // null/absent: no courier assigned yet (or cancelled)
 }
 
 /** Message pushed to /topic/tracking/{trackingNumber}. */

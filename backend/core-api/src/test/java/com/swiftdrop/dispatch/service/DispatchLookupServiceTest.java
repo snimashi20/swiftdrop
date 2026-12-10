@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +61,22 @@ class DispatchLookupServiceTest {
                 CourierProfile.builder().id(9L).userId(4L).vehicleType(VehicleType.CAR).zoneId(1L).build()));
 
         assertTrue(service.courierCandidates().isEmpty());
+    }
+
+    @Test
+    void courierCandidates_sortsNullNamesBeforeNamedCandidates() {
+        when(userRepository.findByRoleIgnoreCase("COURIER")).thenReturn(List.of(
+                courierUser(1L, "Zara", true),
+                courierUser(2L, null, true),
+                courierUser(3L, "Amal", true)));
+        when(courierRepository.findAll()).thenReturn(List.of());
+
+        List<CourierCandidateResponse> result = service.courierCandidates();
+
+        assertEquals(3, result.size());
+        assertNull(result.get(0).fullName());
+        assertEquals("Amal", result.get(1).fullName());
+        assertEquals("Zara", result.get(2).fullName());
     }
 
     @Test
