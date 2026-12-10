@@ -10,9 +10,14 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery, Long> {
+
+    @Override
+    @EntityGraph(attributePaths = "endpoint")
+    Optional<WebhookDelivery> findById(Long id);
 
     List<WebhookDelivery> findByEndpointIdOrderByCreatedAtDesc(Long endpointId);
 
