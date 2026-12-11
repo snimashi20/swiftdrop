@@ -13,6 +13,7 @@ import com.swiftdrop.dispatch.domain.CourierProfile;
 import com.swiftdrop.dispatch.repository.CourierProfileRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.swiftdrop.common.event.AccountNotifications;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -45,6 +46,9 @@ class CourierApplicationServiceTest {
 
     @Mock
     private Authentication authentication;
+
+    @Mock
+    private AccountNotifications accountNotifications;
 
     @InjectMocks
     private CourierApplicationService courierApplicationService;
@@ -269,5 +273,48 @@ class CourierApplicationServiceTest {
                 .thenReturn(CourierApplicationResponseDto.builder().id(55L).userId(9L).build());
 
         assertEquals(55L, courierApplicationService.getByUserId(9L).getId());
+    }
+
+    @Test
+    @DisplayName("approving raises the account event that sends the rider their approval e-mail")
+    void approve_pendingApplication_raisesApprovedAccountEvent() {
+        CourierApplication application = CourierApplication.builder()
+                .id(55L).userId(9L).status(CourierApplicationStatus.PENDING)
+                .fullName("Nimal Perera").contactEmail("nimal@example.com").build();
+        User admin = new User();
+        admin.setId(7L);
+        when(courierApplicationRepository.findById(55L)).thenReturn(Optional.of(application));
+        when(authentication.getName()).thenReturn("admin@example.com");
+        when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findById(9L)).thenReturn(Optional.of(new User()));
+        when(courierApplicationRepository.save(application)).thenReturn(application);
+        when(courierApplicationMapper.toDto(application))
+                .thenReturn(CourierApplicationResponseDto.builder().id(55L).build());
+
+        courierApplicationService.approve(55L, authentication);
+
+        verify(accountNotifications).approved(9L, "COURIER", "Nimal Perera", "nimal@example.com");
+    }
+
+    @Test
+    @DisplayName("rejecting passes the trimmed reason on, because the rider is shown it verbatim")
+    void reject_pendingApplication_raisesRejectedAccountEventWithTheReason() {
+        CourierApplication application = CourierApplication.builder()
+                .id(55L).userId(9L).status(CourierApplicationStatus.PENDING)
+                .fullName("Nimal Perera").contactEmail("nimal@example.com").build();
+        User admin = new User();
+        admin.setId(7L);
+        when(courierApplicationRepository.findById(55L)).thenReturn(Optional.of(application));
+        when(authentication.getName()).thenReturn("admin@example.com");
+        when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findById(9L)).thenReturn(Optional.of(new User()));
+        when(courierApplicationRepository.save(application)).thenReturn(application);
+        when(courierApplicationMapper.toDto(application))
+                .thenReturn(CourierApplicationResponseDto.builder().id(55L).build());
+
+        courierApplicationService.reject(55L, "  Driving licence has expired  ", authentication);
+
+        verify(accountNotifications).rejected(9L, "COURIER", "Nimal Perera", "nimal@example.com",
+                "Driving licence has expired");
     }
 }

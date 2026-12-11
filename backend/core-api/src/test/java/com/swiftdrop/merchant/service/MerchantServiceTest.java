@@ -15,6 +15,7 @@ import com.swiftdrop.merchant.security.CurrentMerchantProvider;
 import com.swiftdrop.service.AuthService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.swiftdrop.common.event.AccountNotifications;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -66,6 +67,9 @@ class MerchantServiceTest {
 
     @Mock
     private Authentication authentication;
+
+    @Mock
+    private AccountNotifications accountNotifications;
 
     @InjectMocks
     private MerchantService merchantService;
@@ -629,5 +633,45 @@ class MerchantServiceTest {
         when(merchantRepository.findById(404L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> merchantService.reject(404L, "reason", authentication));
+    }
+
+    @Test
+    @DisplayName("approving raises the account event that sends the merchant their approval e-mail")
+    void approve_pendingMerchant_raisesApprovedAccountEvent() {
+        Merchant merchant = Merchant.builder().id(55L).userId(9L).status(MerchantStatus.PENDING)
+                .businessName("Acme Stores").contactEmail("owner@example.com").build();
+        User admin = new User();
+        admin.setId(7L);
+        when(merchantRepository.findById(55L)).thenReturn(Optional.of(merchant));
+        when(authentication.getName()).thenReturn("admin@example.com");
+        when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findById(9L)).thenReturn(Optional.of(new User()));
+        when(merchantRepository.save(merchant)).thenReturn(merchant);
+        when(merchantMapper.toDto(merchant)).thenReturn(MerchantResponseDto.builder().id(55L).build());
+
+        merchantService.approve(55L, authentication);
+
+        // The business name, not the contact person: it is what the merchant calls themselves.
+        verify(accountNotifications).approved(9L, "MERCHANT", "Acme Stores", "owner@example.com");
+    }
+
+    @Test
+    @DisplayName("rejecting passes the trimmed reason on, because the applicant is shown it verbatim")
+    void reject_pendingMerchant_raisesRejectedAccountEventWithTheReason() {
+        Merchant merchant = Merchant.builder().id(55L).userId(9L).status(MerchantStatus.PENDING)
+                .businessName("Acme Stores").contactEmail("owner@example.com").build();
+        User admin = new User();
+        admin.setId(7L);
+        when(merchantRepository.findById(55L)).thenReturn(Optional.of(merchant));
+        when(authentication.getName()).thenReturn("admin@example.com");
+        when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.of(admin));
+        when(userRepository.findById(9L)).thenReturn(Optional.of(new User()));
+        when(merchantRepository.save(merchant)).thenReturn(merchant);
+        when(merchantMapper.toDto(merchant)).thenReturn(MerchantResponseDto.builder().id(55L).build());
+
+        merchantService.reject(55L, "  Incomplete documents  ", authentication);
+
+        verify(accountNotifications).rejected(9L, "MERCHANT", "Acme Stores", "owner@example.com",
+                "Incomplete documents");
     }
 }

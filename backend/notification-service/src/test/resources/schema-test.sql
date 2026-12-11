@@ -57,3 +57,22 @@ CREATE TABLE IF NOT EXISTS courier_profiles (
     id      BIGSERIAL PRIMARY KEY,
     user_id BIGINT UNIQUE
 );
+
+-- Account lifecycle notifications, created by core-api in V202612101200. Separate table because
+-- notification_log requires a parcel on every row.
+CREATE TABLE IF NOT EXISTS account_notification_log (
+    id                BIGSERIAL    PRIMARY KEY,
+    event_id          UUID         NOT NULL,
+    subject_user_id   BIGINT       NOT NULL,
+    account_role      VARCHAR(20)  NOT NULL,
+    change_type       VARCHAR(30)  NOT NULL,
+    recipient_user_id BIGINT       NOT NULL,
+    recipient_role    VARCHAR(20)  NOT NULL,
+    type              VARCHAR(20)  NOT NULL,
+    recipient         VARCHAR(320) NOT NULL,
+    status            VARCHAR(20)  NOT NULL DEFAULT 'PENDING',
+    failure_reason    TEXT,
+    created_at        TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    sent_at           TIMESTAMPTZ,
+    CONSTRAINT uq_account_notification_event_recipient_type UNIQUE (event_id, recipient_user_id, type)
+);
