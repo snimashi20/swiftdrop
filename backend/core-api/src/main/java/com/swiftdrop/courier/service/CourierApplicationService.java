@@ -2,6 +2,7 @@ package com.swiftdrop.courier.service;
 
 import com.swiftdrop.auth.domain.User;
 import com.swiftdrop.auth.repository.UserRepository;
+import com.swiftdrop.common.event.AccountNotifications;
 import com.swiftdrop.common.exception.ConflictException;
 import com.swiftdrop.common.exception.NotFoundException;
 import com.swiftdrop.courier.domain.CourierApplication;
@@ -38,6 +39,7 @@ public class CourierApplicationService {
     private final CourierApplicationRepository courierApplicationRepository;
     private final CourierApplicationMapper courierApplicationMapper;
     private final CourierProfileRepository courierProfileRepository;
+    private final AccountNotifications accountNotifications;
 
     @Transactional(readOnly = true)
     public Page<CourierApplicationResponseDto> listForAdmin(CourierApplicationStatus status, Pageable pageable) {
@@ -70,6 +72,9 @@ public class CourierApplicationService {
             setProfileActive(application.getUserId(), true);
         }
 
+        accountNotifications.approved(application.getUserId(), AccountNotifications.COURIER,
+                application.getFullName(), application.getContactEmail());
+
         log.info("Approved courier application with id: {}", applicationId);
         return courierApplicationMapper.toDto(courierApplicationRepository.save(application));
     }
@@ -89,6 +94,10 @@ public class CourierApplicationService {
             });
             setProfileActive(application.getUserId(), false);
         }
+
+        accountNotifications.rejected(application.getUserId(), AccountNotifications.COURIER,
+                application.getFullName(), application.getContactEmail(),
+                application.getRejectionReason());
 
         log.info("Rejected courier application with id: {}", applicationId);
         return courierApplicationMapper.toDto(courierApplicationRepository.save(application));

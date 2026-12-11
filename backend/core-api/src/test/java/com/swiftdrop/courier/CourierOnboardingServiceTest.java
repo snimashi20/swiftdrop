@@ -18,6 +18,7 @@ import com.swiftdrop.dispatch.service.ZoneLookup;
 import com.swiftdrop.service.AuthService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.swiftdrop.common.event.AccountNotifications;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -42,6 +43,7 @@ class CourierOnboardingServiceTest {
     @Mock private CourierApplicationRepository courierApplicationRepository;
     @Mock private ZoneLookup zoneLookup;
     @Mock private FileStorageService fileStorageService;
+    @Mock private AccountNotifications accountNotifications;
 
     @InjectMocks private CourierOnboardingService service;
 
@@ -187,5 +189,36 @@ class CourierOnboardingServiceTest {
 
         // Empty NIC back
         assertThrows(BadRequestException.class, () -> service.register(validRequest, nicFront, empty));
+    }
+
+    @Test
+    void register_validApplicant_raisesRegistrationReceivedAccountEvent() {
+        when(userRepository.existsByEmailIgnoreCase("kamal.rider@swiftdrop.lk")).thenReturn(false);
+        when(zoneLookup.exists(5L)).thenReturn(true);
+        when(fileStorageService.storeDocument(nicFront, "nic")).thenReturn("/front.jpg");
+        when(fileStorageService.storeDocument(nicBack, "nic")).thenReturn("/back.png");
+
+        User savedUser = User.builder()
+                .id(42L)
+                .email("kamal.rider@swiftdrop.lk")
+                .fullName("Kamal Perera")
+                .role("COURIER")
+                .status("PENDING_APPROVAL")
+                .enabled(false)
+                .build();
+        when(authService.createLocalUser(anyString(), anyString(), anyString(), anyString(), eq("COURIER")))
+                .thenReturn(savedUser);
+        when(courierProfileRepository.save(any(CourierProfile.class))).thenAnswer(inv -> {
+            CourierProfile p = inv.getArgument(0);
+            p.setId(99L);
+            return p;
+        });
+
+        service.register(validRequest, nicFront, nicBack);
+
+        // This is what sends the "your registration was successful" e-mail, and what alerts the
+        // admins that someone is waiting in the approval queue.
+        verify(accountNotifications).registrationReceived(
+                42L, "COURIER", "Kamal Perera", "kamal.rider@swiftdrop.lk");
     }
 }

@@ -9,6 +9,8 @@ import com.swiftdrop.auth.dto.StatusToggleDto;
 import com.swiftdrop.auth.dto.UpdateRoleDto;
 import com.swiftdrop.auth.dto.UserResponseDto;
 import com.swiftdrop.auth.repository.UserRepository;
+import com.swiftdrop.common.event.AccountChangeType;
+import com.swiftdrop.common.event.AccountNotifications;
 import com.swiftdrop.common.exception.BadRequestException;
 import com.swiftdrop.common.exception.ConflictException;
 import com.swiftdrop.common.exception.NotFoundException;
@@ -36,6 +38,7 @@ public class AdminUserController {
     private final MerchantRepository merchantRepository;
     private final CourierProfileRepository courierProfileRepository;
     private final ZoneLookup zoneLookup;
+    private final AccountNotifications accountNotifications;
 
     public AdminUserController(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this(userRepository, passwordEncoder, null, null, null);
@@ -52,16 +55,26 @@ public class AdminUserController {
         this(userRepository, passwordEncoder, merchantRepository, courierProfileRepository, null);
     }
 
+    public AdminUserController(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                               MerchantRepository merchantRepository,
+                               CourierProfileRepository courierProfileRepository,
+                               ZoneLookup zoneLookup) {
+        this(userRepository, passwordEncoder, merchantRepository, courierProfileRepository,
+                zoneLookup, null);
+    }
+
     @Autowired
     public AdminUserController(UserRepository userRepository, PasswordEncoder passwordEncoder,
                                @Autowired(required = false) MerchantRepository merchantRepository,
                                @Autowired(required = false) CourierProfileRepository courierProfileRepository,
-                               @Autowired(required = false) ZoneLookup zoneLookup) {
+                               @Autowired(required = false) ZoneLookup zoneLookup,
+                               @Autowired(required = false) AccountNotifications accountNotifications) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.merchantRepository = merchantRepository;
         this.courierProfileRepository = courierProfileRepository;
         this.zoneLookup = zoneLookup;
+        this.accountNotifications = accountNotifications;
     }
 
     /**
@@ -186,6 +199,8 @@ public class AdminUserController {
             });
         }
 
+        notifyAccountChange(updated, AccountChangeType.APPROVED, null);
+
         return ResponseEntity.ok(mapToDto(updated));
     }
 
@@ -221,6 +236,9 @@ public class AdminUserController {
             });
         }
 
+        notifyAccountChange(updated, AccountChangeType.REJECTED,
+                rejectDto == null ? null : rejectDto.getReason());
+
         return ResponseEntity.ok(mapToDto(updated));
     }
 
@@ -247,6 +265,10 @@ public class AdminUserController {
             user.setStatus("INACTIVE");
         }
         User updated = userRepository.save(user);
+
+        notifyAccountChange(updated,
+                statusDto.isEnabled() ? AccountChangeType.REACTIVATED : AccountChangeType.DEACTIVATED,
+                null);
 
         return ResponseEntity.ok(mapToDto(updated));
     }
@@ -298,6 +320,41 @@ public class AdminUserController {
 
         User saved = userRepository.save(staffUser);
         return ResponseEntity.ok(mapToDto(saved));
+    }
+
+    /**
+     * Raises the account e-mail for a change made from the Manage Users page.
+     *
+     * <p>This page is a second route to the same decisions the dedicated merchant and courier
+     * approval screens make, so without this an admin approving here would silently send nothing.
+     * Only merchants and couriers are notified: a customer does not go through approval, and
+     * staff accounts are created by an admin who already knows.
+     */
+    private void notifyAccountChange(User user, AccountChangeType changeType, String reason) {
+        if (accountNotifications == null || user == null) {
+            return;
+        }
+        String role = Role.strip(user.getRole());
+        if (!AccountNotifications.MERCHANT.equals(role) && !AccountNotifications.COURIER.equals(role)) {
+            return;
+        }
+
+        // The business name is what a merchant calls themselves; fall back to the person.
+        String displayName = user.getFullName();
+        if (AccountNotifications.MERCHANT.equals(role) && merchantRepository != null) {
+            displayName = merchantRepository.findByUserId(user.getId())
+                    .map(m -> m.getBusinessName())
+                    .orElse(displayName);
+        }
+
+        switch (changeType) {
+            case APPROVED -> accountNotifications.approved(user.getId(), role, displayName, user.getEmail());
+            case REJECTED -> accountNotifications.rejected(user.getId(), role, displayName, user.getEmail(), reason);
+            case DEACTIVATED -> accountNotifications.deactivated(user.getId(), role, displayName, user.getEmail());
+            case REACTIVATED -> accountNotifications.reactivated(user.getId(), role, displayName, user.getEmail());
+            case REGISTRATION_RECEIVED -> accountNotifications.registrationReceived(
+                    user.getId(), role, displayName, user.getEmail());
+        }
     }
 
     private UserResponseDto mapToDto(User user) {
