@@ -20,6 +20,12 @@ public class RabbitConfig {
     public static final String NOTIFICATION_QUEUE = "notification.parcel-status";
     public static final String NOTIFICATION_DLQ = "notification.parcel-status.dlq";
 
+    // Account lifecycle events ride their own exchange: they are not parcel events.
+    public static final String ACCOUNT_EXCHANGE = "swiftdrop.account.events";
+    public static final String ACCOUNT_ROUTING_KEY = "account.status.changed";
+    public static final String ACCOUNT_NOTIFICATION_QUEUE = "notification.account-status";
+    public static final String ACCOUNT_NOTIFICATION_DLQ = "notification.account-status.dlq";
+
     @Bean
     public TopicExchange parcelEventsExchange() {
         return new TopicExchange(EXCHANGE);
@@ -41,6 +47,31 @@ public class RabbitConfig {
     @Bean
     public Binding notificationBinding(Queue notificationQueue, TopicExchange parcelEventsExchange) {
         return BindingBuilder.bind(notificationQueue).to(parcelEventsExchange).with(ROUTING_KEY);
+    }
+
+    @Bean
+    public TopicExchange accountEventsExchange() {
+        return new TopicExchange(ACCOUNT_EXCHANGE);
+    }
+
+    @Bean
+    public Queue accountNotificationDeadLetterQueue() {
+        return QueueBuilder.durable(ACCOUNT_NOTIFICATION_DLQ).build();
+    }
+
+    @Bean
+    public Queue accountNotificationQueue() {
+        return QueueBuilder.durable(ACCOUNT_NOTIFICATION_QUEUE)
+                .withArgument("x-dead-letter-exchange", "")
+                .withArgument("x-dead-letter-routing-key", ACCOUNT_NOTIFICATION_DLQ)
+                .build();
+    }
+
+    @Bean
+    public Binding accountNotificationBinding(Queue accountNotificationQueue,
+                                              TopicExchange accountEventsExchange) {
+        return BindingBuilder.bind(accountNotificationQueue)
+                .to(accountEventsExchange).with(ACCOUNT_ROUTING_KEY);
     }
 
     @Bean

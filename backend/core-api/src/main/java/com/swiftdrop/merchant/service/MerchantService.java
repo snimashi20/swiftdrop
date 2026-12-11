@@ -2,6 +2,7 @@ package com.swiftdrop.merchant.service;
 
 import com.swiftdrop.auth.domain.User;
 import com.swiftdrop.auth.repository.UserRepository;
+import com.swiftdrop.common.event.AccountNotifications;
 import com.swiftdrop.common.exception.ConflictException;
 import com.swiftdrop.merchant.domain.Merchant;
 import com.swiftdrop.merchant.domain.MerchantStatus;
@@ -33,6 +34,7 @@ public class MerchantService {
     private final AuthService authService;
     private final MerchantMapper merchantMapper;
     private final CurrentMerchantProvider currentMerchantProvider;
+    private final AccountNotifications accountNotifications;
 
     @Transactional
     public MerchantResponseDto register(RegisterMerchantRequest request) {
@@ -71,6 +73,9 @@ public class MerchantService {
 
         Merchant savedMerchant = merchantRepository.save(merchant);
         log.info("Registered new merchant account with id: {}", savedMerchant.getId());
+
+        accountNotifications.registrationReceived(savedUser.getId(), AccountNotifications.MERCHANT,
+                savedMerchant.getBusinessName(), savedMerchant.getContactEmail());
 
         return merchantMapper.toDto(savedMerchant);
     }
@@ -163,6 +168,9 @@ public class MerchantService {
             });
         }
 
+        accountNotifications.approved(merchant.getUserId(), AccountNotifications.MERCHANT,
+                merchant.getBusinessName(), merchant.getContactEmail());
+
         return merchantMapper.toDto(merchantRepository.save(merchant));
     }
 
@@ -181,6 +189,9 @@ public class MerchantService {
                 userRepository.save(user);
             });
         }
+
+        accountNotifications.rejected(merchant.getUserId(), AccountNotifications.MERCHANT,
+                merchant.getBusinessName(), merchant.getContactEmail(), merchant.getRejectionReason());
 
         return merchantMapper.toDto(merchantRepository.save(merchant));
     }

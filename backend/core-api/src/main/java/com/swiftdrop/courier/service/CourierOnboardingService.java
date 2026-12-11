@@ -2,6 +2,7 @@ package com.swiftdrop.courier.service;
 
 import com.swiftdrop.auth.domain.User;
 import com.swiftdrop.auth.repository.UserRepository;
+import com.swiftdrop.common.event.AccountNotifications;
 import com.swiftdrop.common.exception.BadRequestException;
 import com.swiftdrop.common.exception.ConflictException;
 import com.swiftdrop.courier.domain.CourierApplication;
@@ -32,6 +33,7 @@ public class CourierOnboardingService {
     private final CourierApplicationRepository courierApplicationRepository;
     private final ZoneLookup zoneLookup;
     private final FileStorageService fileStorageService;
+    private final AccountNotifications accountNotifications;
 
     @Transactional(readOnly = true)
     public List<ZoneLookup.ZoneOption> listAvailableZones() {
@@ -109,6 +111,10 @@ public class CourierOnboardingService {
                 .status(CourierApplicationStatus.PENDING)
                 .build();
         courierApplicationRepository.save(application);
+
+        accountNotifications.registrationReceived(savedUser.getId(), AccountNotifications.COURIER,
+                savedUser.getFullName(), savedUser.getEmail());
+
         return CourierRegistrationResponse.builder()
                 .userId(savedUser.getId())
                 .courierProfileId(savedProfile.getId())
